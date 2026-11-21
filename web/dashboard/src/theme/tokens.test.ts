@@ -101,16 +101,18 @@ describe.each([
   ['glass dark', glassDark],
   ['glass light', glassLight],
 ])('%s translucent surface contrast', (_name, t) => {
-  describe.each(['--c-bg', '--c-backdrop-1', '--c-backdrop-2', '--c-backdrop-3'])('over %s', (base) => {
-    const s = compositeOver(t['--c-surface'], t[base])
-    it('text tokens meet 4.5:1', () => {
-      expect(contrastRatio(t['--c-text'], s)).toBeGreaterThanOrEqual(4.5)
-      expect(contrastRatio(t['--c-text-2'], s)).toBeGreaterThanOrEqual(4.5)
-    })
-    it('tertiary text, negative and green meet 3:1', () => {
-      expect(contrastRatio(t['--c-text-3'], s)).toBeGreaterThanOrEqual(3)
-      expect(contrastRatio(t['--c-negative'], s)).toBeGreaterThanOrEqual(3)
-      expect(contrastRatio(t['--c-green'], s)).toBeGreaterThanOrEqual(3)
+  describe.each(['--c-surface', '--c-surface-raised'])('%s', (surface) => {
+    describe.each(['--c-bg', '--c-backdrop-1', '--c-backdrop-2', '--c-backdrop-3'])('over %s', (base) => {
+      const s = compositeOver(t[surface], t[base])
+      it('text tokens meet 4.5:1', () => {
+        expect(contrastRatio(t['--c-text'], s)).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(t['--c-text-2'], s)).toBeGreaterThanOrEqual(4.5)
+      })
+      it('tertiary text, negative and green meet 3:1', () => {
+        expect(contrastRatio(t['--c-text-3'], s)).toBeGreaterThanOrEqual(3)
+        expect(contrastRatio(t['--c-negative'], s)).toBeGreaterThanOrEqual(3)
+        expect(contrastRatio(t['--c-green'], s)).toBeGreaterThanOrEqual(3)
+      })
     })
   })
 })
