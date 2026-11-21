@@ -28,12 +28,28 @@
   max-width: 1176px;
   border-radius: 999px;
   border: 1px solid var(--c-glass-rim);
-  background: var(--c-surface);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
   box-shadow:
     inset 0 1px 0 var(--c-glass-highlight),
     0 8px 32px color-mix(in srgb, var(--c-scrim) 25%, transparent);
+}
+
+/* The glass material lives on a pseudo-element. A backdrop-filter on .nav
+   itself would become the containing block for the fixed drawer and overlay
+   rendered inside it. */
+:root[data-skin="glass"] .nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--c-surface);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
 
 /* Frosted surfaces (lighter glass). */
@@ -133,8 +149,16 @@
 /* Fallback: no backdrop-filter support means translucent surfaces would be
    near invisible, so use solid surfaces. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-skin="glass"] {
+  :root[data-skin="glass"],
+  :root[data-skin="glass"][data-variant="light"] {
     --c-surface: var(--c-surface-solid);
     --c-surface-raised: var(--c-surface-solid);
   }
+}
+
+/* Primary buttons: capsule. */
+:root[data-skin="glass"] .habits-primary-btn,
+:root[data-skin="glass"] .timeline-primary-btn,
+:root[data-skin="glass"] .save-btn {
+  border-radius: 999px;
 }
