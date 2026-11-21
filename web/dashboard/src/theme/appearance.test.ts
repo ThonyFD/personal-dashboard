@@ -58,21 +58,21 @@ describe('loadAppearance', () => {
     })
   })
 
-  it('exposes brand and nothing as selectable', () => {
-    expect(SELECTABLE_SKINS).toEqual(['brand', 'nothing'])
-  })
-
-  it('still rejects glass in dark mode', () => {
-    expect(loadAppearance(storageWith('{"skin":"glass","mode":"dark"}'))).toEqual({
-      skin: 'brand',
-      mode: 'dark',
+  it('round-trips the glass skin', () => {
+    expect(loadAppearance(storageWith('{"skin":"glass","mode":"light"}'))).toEqual({
+      skin: 'glass',
+      mode: 'light',
     })
   })
 
-  it('falls back to brand for a skin that is not selectable', () => {
-    expect(loadAppearance(storageWith('{"skin":"glass","mode":"light"}'))).toEqual({
+  it('exposes brand, nothing and glass as selectable', () => {
+    expect(SELECTABLE_SKINS).toEqual(['brand', 'nothing', 'glass'])
+  })
+
+  it('falls back to brand for an unknown skin', () => {
+    expect(loadAppearance(storageWith('{"skin":"chrome","mode":"dark"}'))).toEqual({
       skin: 'brand',
-      mode: 'light',
+      mode: 'dark',
     })
   })
 })

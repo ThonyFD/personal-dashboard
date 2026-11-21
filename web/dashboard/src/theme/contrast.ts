@@ -24,6 +24,12 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * R + 0.7152 * G + 0.0722 * B
 }
 
+/** Opaque #RRGGBB of `color` (hex or rgba) composited over the opaque hex `base`. */
+export function compositeOver(color: string, base: string): string {
+  const rgb = parseColor(color, parseHex(base))
+  return '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase()
+}
+
 /** WCAG 2.x contrast ratio. `a` may be #RGB, #RRGGBB or rgba(); rgba is composited over `b` (opaque hex). */
 export function contrastRatio(a: string, b: string): number {
   const bg = parseHex(b)

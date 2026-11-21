@@ -7,6 +7,7 @@ import './AppearanceSettings.css'
 const SKIN_SWATCHES: Partial<Record<Skin, { label: string; bg: string; surface: string; accent: string }>> = {
   brand: { label: 'Brand', bg: '#081022', surface: '#111A2E', accent: '#00D9FF' },
   nothing: { label: 'Nothing', bg: '#000000', surface: '#111111', accent: '#E61921' },
+  glass: { label: 'Glass', bg: '#1B2A5E', surface: 'rgba(255, 255, 255, 0.18)', accent: '#5AA2FF' },
 }
 
 const MODE_OPTIONS: { value: Mode; label: string }[] = [

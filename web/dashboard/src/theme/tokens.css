@@ -163,3 +163,96 @@
   --r-lg: 12px;
   --r-xl: 16px;
 }
+
+/* Glass skin: translucent surfaces over a soft backdrop. Scoped so Brand and Nothing are untouched. */
+:root[data-skin="glass"] {
+  --c-primary: #5AA2FF;
+  --c-green: #30D158;
+  --c-violet: #BF5AF2;
+  --c-glow: #FFFFFF;
+  --c-white: #FFFFFF;
+  --c-bg: #0A0E1A;
+  --c-surface: rgba(255, 255, 255, 0.08);
+  --c-surface-2: #121829;
+  --c-surface-raised: rgba(255, 255, 255, 0.14);
+  --c-surface-solid: #1A2136;
+  --c-hairline: rgba(255, 255, 255, 0.16);
+  --c-muted: #9CA2B0;
+  --c-border: color-mix(in srgb, #FFFFFF 16%, transparent);
+  --c-border-violet: color-mix(in srgb, #BF5AF2 20%, transparent);
+  --c-text: #FFFFFF;
+  --c-text-2: #C7CBD6;
+  --c-text-3: #9CA2B0;
+  --c-negative: #FF7A72;
+  --c-warning: #FFD60A;
+  --c-on-accent: #0A0E1A;
+  --c-scrim: #000000;
+  --c-backdrop-1: #1B2A5E;
+  --c-backdrop-2: #3A1F5C;
+  --c-backdrop-3: #0D4A4E;
+  --c-glass-rim: rgba(255, 255, 255, 0.28);
+  --c-glass-highlight: rgba(255, 255, 255, 0.18);
+  --c-chart-1: #5AA2FF;
+  --c-chart-2: #30D158;
+  --c-chart-3: #BF5AF2;
+  --c-chart-4: #FF7A72;
+  --c-chart-5: #FFD60A;
+  --c-chart-6: #64D2FF;
+  --c-chart-7: #8E94A3;
+  --c-chart-8: #FF9F0A;
+  --f-heading: 'Inter', -apple-system, sans-serif;
+  --f-display: 'Inter', -apple-system, sans-serif;
+  --f-numeric: 'Inter', -apple-system, sans-serif;
+  --f-label: 'Inter', -apple-system, sans-serif;
+  --f-body: 'Inter', -apple-system, sans-serif;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+}
+
+:root[data-skin="glass"][data-variant="light"] {
+  --c-primary: #0062D6;
+  --c-green: #157A33;
+  --c-violet: #8A3FC7;
+  --c-glow: #0A0E1A;
+  --c-white: #FFFFFF;
+  --c-bg: #EEF2F8;
+  --c-surface: rgba(255, 255, 255, 0.62);
+  --c-surface-2: #E4E9F2;
+  --c-surface-raised: rgba(255, 255, 255, 0.80);
+  --c-surface-solid: #F8FAFD;
+  --c-hairline: #D5DCE8;
+  --c-muted: #5F6677;
+  --c-border: color-mix(in srgb, #0A0E1A 10%, transparent);
+  --c-border-violet: color-mix(in srgb, #8A3FC7 20%, transparent);
+  --c-text: #0A0E1A;
+  --c-text-2: #3C4352;
+  --c-text-3: #5F6677;
+  --c-negative: #C62828;
+  --c-warning: #8F5A00;
+  --c-on-accent: #FFFFFF;
+  --c-scrim: #000000;
+  --c-backdrop-1: #C9D8FF;
+  --c-backdrop-2: #E5D2FF;
+  --c-backdrop-3: #C8EEE8;
+  --c-glass-rim: rgba(255, 255, 255, 0.90);
+  --c-glass-highlight: rgba(255, 255, 255, 0.70);
+  --c-chart-1: #0062D6;
+  --c-chart-2: #157A33;
+  --c-chart-3: #8A3FC7;
+  --c-chart-4: #C62828;
+  --c-chart-5: #8F5A00;
+  --c-chart-6: #00799E;
+  --c-chart-7: #5F6677;
+  --c-chart-8: #B35C00;
+  --f-heading: 'Inter', -apple-system, sans-serif;
+  --f-display: 'Inter', -apple-system, sans-serif;
+  --f-numeric: 'Inter', -apple-system, sans-serif;
+  --f-label: 'Inter', -apple-system, sans-serif;
+  --f-body: 'Inter', -apple-system, sans-serif;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+}

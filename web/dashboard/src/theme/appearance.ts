@@ -9,8 +9,7 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = { skin: 'brand', mode: 'dark' }
 
-// Brand and nothing are selectable; glass is typed but hidden.
-export const SELECTABLE_SKINS: readonly Skin[] = ['brand', 'nothing']
+export const SELECTABLE_SKINS: readonly Skin[] = ['brand', 'nothing', 'glass']
 
 export const STORAGE_KEY = 'appearance.v1'
 
