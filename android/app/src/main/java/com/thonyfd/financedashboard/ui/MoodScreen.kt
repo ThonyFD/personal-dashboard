@@ -169,7 +169,7 @@ fun MoodScreen(padding: PaddingValues = PaddingValues(), onOpenMenu: (() -> Unit
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppTheme.colors.bg)
+            .skinBackground()
             .padding(padding)
     ) {
         TopAppBar(

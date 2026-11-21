@@ -54,7 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,7 +99,25 @@ fun Modifier.panelSegment(index: Int, count: Int): Modifier {
     val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     val glass = AppTheme.glass
     return this.fillMaxWidth().clip(shape).background(AppTheme.colors.surface)
-        .then(if (glass != null) Modifier.glassHighlight().border(1.dp, glass.rim, shape) else Modifier)
+        .then(
+            if (glass == null) Modifier else Modifier.drawBehind {
+                // Borde solo en los lados exteriores: el trazo se dibuja sobre un rect extendido
+                // hacia los lados internos, y el clip a la forma recorta lo que sobra.
+                val r = PanelRadius.toPx()
+                val extTop = if (index == 0) 0f else 2f * r
+                val extBottom = if (index == count - 1) 0f else 2f * r
+                drawRoundRect(
+                    color = glass.rim,
+                    topLeft = Offset(0f, -extTop),
+                    size = Size(size.width, size.height + extTop + extBottom),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                if (index == 0) {
+                    drawRect(glass.highlight, size = Size(size.width, 1.dp.toPx()))
+                }
+            }
+        )
 }
 
 /** Linea de luz de 1dp en el borde superior; solo en Glass (sin efecto en otros skins). */

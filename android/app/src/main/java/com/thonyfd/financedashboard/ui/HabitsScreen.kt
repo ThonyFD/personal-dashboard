@@ -154,7 +154,7 @@ fun HabitsScreen(padding: PaddingValues = PaddingValues(), onOpenMenu: (() -> Un
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppTheme.colors.bg)
+            .skinBackground()
             .padding(padding)
     ) {
         TopAppBar(

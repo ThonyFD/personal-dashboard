@@ -139,7 +139,10 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     }
 
     Scaffold(
-        modifier = Modifier.skinBackground(),
+        // La barra inferior de la pantalla padre ya ocupa el borde inferior: se respeta su alto
+        // (padding.bottom incluye su inset) y este Scaffold no suma otra vez el inset inferior.
+        modifier = Modifier.skinBackground().padding(bottom = padding.calculateBottomPadding()),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         containerColor = if (AppTheme.glass != null) Color.Transparent else BG,
         topBar = {
             TopAppBar(
