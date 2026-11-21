@@ -80,10 +80,11 @@ class PaymentsWidget : GlanceAppWidget() {
 // ---------------------------------------------------------------------------
 @Composable
 private fun PaymentsWidgetContent(data: PaymentsWidgetData) {
+    WidgetRoot {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetTheme.colors.bg)
+            .widgetRootBackground()
             .padding(10.dp)
             .clickable(actionStartActivity<MainActivity>())
     ) {
@@ -142,6 +143,7 @@ private fun PaymentsWidgetContent(data: PaymentsWidgetData) {
             }
         }
     }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -173,7 +175,7 @@ private fun PaymentsHeader(lastUpdated: String) {
         Box(
             modifier = GlanceModifier
                 .background(WidgetTheme.colors.surface)
-                .cornerRadius(6.dp)
+                .cornerRadius(WidgetTheme.colors.chipRadius)
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .clickable(actionRunCallback<PaymentsRefreshAction>()),
             contentAlignment = Alignment.Center
@@ -199,7 +201,7 @@ private fun AccumulatedChipsRow(data: PaymentsWidgetData) {
         modifier = GlanceModifier
             .fillMaxWidth()
             .background(WidgetTheme.colors.surface)
-            .cornerRadius(8.dp)
+            .cornerRadius(WidgetTheme.colors.cardRadius)
             .padding(4.dp)
     ) {
         AccumulatedChip("Gastos",  data.totalGastos,    WidgetTheme.colors.text, GlanceModifier.defaultWeight())
