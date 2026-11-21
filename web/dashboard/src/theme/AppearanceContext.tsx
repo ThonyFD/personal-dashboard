@@ -6,6 +6,7 @@ import {
   loadAppearance,
   saveAppearance,
   type Appearance,
+  type Skin,
   type Variant,
 } from './appearance'
 import { applyToDocument } from './initAppearance'
@@ -15,6 +16,8 @@ interface AppearanceValue {
   appearance: Appearance
   setAppearance: (a: Appearance) => void
   variant: Variant
+  // Effective skin: public routes resolve to Brand regardless of the stored choice.
+  skin: Skin
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
@@ -23,6 +26,7 @@ const AppearanceContext = createContext<AppearanceValue>({
   appearance: DEFAULT_APPEARANCE,
   setAppearance: () => {},
   variant: 'dark',
+  skin: DEFAULT_APPEARANCE.skin,
 })
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -47,12 +51,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     () => ({
       appearance,
       variant,
+      skin,
       setAppearance: (a) => {
         saveAppearance(safeLocalStorage(), a)
         setAppearanceState(a)
       },
     }),
-    [appearance, variant],
+    [appearance, variant, skin],
   )
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>

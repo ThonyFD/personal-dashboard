@@ -4,6 +4,7 @@ import {
   type Skin,
   type Variant,
 } from './appearance'
+import { browserSupportsRefraction } from './refraction'
 import { safeLocalStorage } from './safeStorage'
 
 export function initialAppearance(
@@ -20,6 +21,8 @@ export function applyToDocument(skin: Skin, variant: Variant): void {
   const root = document.documentElement
   root.dataset.skin = skin
   root.dataset.variant = variant
+  if (skin === 'glass' && browserSupportsRefraction()) root.dataset.refraction = 'on'
+  else delete root.dataset.refraction
   let meta = document.head.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
   if (!meta) {
     meta = document.createElement('meta')

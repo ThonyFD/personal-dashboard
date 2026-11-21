@@ -162,3 +162,15 @@
 :root[data-skin="glass"] .save-btn {
   border-radius: 999px;
 }
+
+/* Chromium only: refract the backdrop through the SVG filter. Nav (on its
+   pseudo-element, see above) and drawer only. Safari/Firefox keep plain blur
+   because data-refraction is never set there. The -webkit- declarations above
+   stay untouched. */
+:root[data-skin="glass"][data-refraction="on"] .nav::before {
+  backdrop-filter: url(#glass-refract) blur(24px) saturate(180%);
+}
+
+:root[data-skin="glass"][data-refraction="on"] .menu-drawer {
+  backdrop-filter: url(#glass-refract) blur(30px) saturate(180%);
+}
