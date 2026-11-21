@@ -53,6 +53,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,7 +80,8 @@ fun GroupedPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope
             .clip(PanelShape)
             .background(AppTheme.colors.surface)
             .then(if (AppTheme.effects.dotPattern) Modifier.dotGrid(AppTheme.colors.text.copy(alpha = 0.12f)) else Modifier)
-            .border(1.dp, AppTheme.colors.hairline, PanelShape),
+            .glassHighlight()
+            .border(1.dp, AppTheme.glass?.rim ?: AppTheme.colors.hairline, PanelShape),
         content = content
     )
 }
@@ -90,7 +95,43 @@ fun Modifier.panelSegment(index: Int, count: Int): Modifier {
     val top = if (index == 0) PanelRadius else 0.dp
     val bottom = if (index == count - 1) PanelRadius else 0.dp
     val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    val glass = AppTheme.glass
     return this.fillMaxWidth().clip(shape).background(AppTheme.colors.surface)
+        .then(if (glass != null) Modifier.glassHighlight().border(1.dp, glass.rim, shape) else Modifier)
+}
+
+/** Linea de luz de 1dp en el borde superior; solo en Glass (sin efecto en otros skins). */
+@Composable
+fun Modifier.glassHighlight(): Modifier {
+    val glass = AppTheme.glass ?: return this
+    return drawBehind {
+        drawRect(glass.highlight, topLeft = Offset.Zero, size = Size(size.width, 1.dp.toPx()))
+    }
+}
+
+/**
+ * Fondo de pantalla: color bg; en Glass suma tres manchas radiales suaves (GlassStyle.backdrop)
+ * detras del contenido. Sin blur real en Android: el fondo ya es suave.
+ */
+@Composable
+fun Modifier.skinBackground(): Modifier {
+    val bg = AppTheme.colors.bg
+    val glass = AppTheme.glass
+    val base = this.background(bg)
+    if (glass == null) return base
+    return base.drawBehind {
+        val radius = size.maxDimension * 0.6f
+        val centers = listOf(
+            Offset(size.width * 0.15f, size.height * 0.10f),
+            Offset(size.width * 0.85f, size.height * 0.30f),
+            Offset(size.width * 0.40f, size.height * 0.90f)
+        )
+        glass.backdrop.take(3).forEachIndexed { i, c ->
+            drawRect(
+                Brush.radialGradient(listOf(c, c.copy(alpha = 0f)), center = centers[i], radius = radius)
+            )
+        }
+    }
 }
 
 @Composable
@@ -309,8 +350,8 @@ fun MoneyText(amount: Double, color: Color = AppTheme.colors.text, fontSize: Int
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun appTopBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-    containerColor = AppTheme.colors.bg,
-    scrolledContainerColor = AppTheme.colors.bg,
+    containerColor = if (AppTheme.glass != null) Color.Transparent else AppTheme.colors.bg,
+    scrolledContainerColor = if (AppTheme.glass != null) Color.Transparent else AppTheme.colors.bg,
     titleContentColor = AppTheme.colors.text,
     navigationIconContentColor = AppTheme.colors.text,
     actionIconContentColor = AppTheme.colors.textSecondary

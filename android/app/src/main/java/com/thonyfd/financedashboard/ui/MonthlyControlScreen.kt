@@ -139,7 +139,8 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     }
 
     Scaffold(
-        containerColor = BG,
+        modifier = Modifier.skinBackground(),
+        containerColor = if (AppTheme.glass != null) Color.Transparent else BG,
         topBar = {
             TopAppBar(
                 title = {

@@ -1,7 +1,9 @@
 package com.thonyfd.financedashboard.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -19,8 +21,10 @@ class SkinStyleTest {
     }
 
     @Test
-    fun glassFontsEqualBrand() {
-        assertEquals(fontsFor(Skin.BRAND), fontsFor(Skin.GLASS))
+    fun glassFontsAreInterEverywhere() {
+        val f = fontsFor(Skin.GLASS)
+        assertEquals(SkinFonts(InterFamily, InterFamily, InterFamily, InterFamily, InterFamily), f)
+        assertNotEquals(fontsFor(Skin.BRAND).display, f.display)
     }
 
     @Test
@@ -34,8 +38,11 @@ class SkinStyleTest {
 
     @Test
     fun effectsPerSkin() {
-        assertEquals(SkinEffects(false, false), effectsFor(Skin.BRAND))
-        assertEquals(SkinEffects(true, true), effectsFor(Skin.NOTHING))
+        assertEquals(SkinEffects(dotPattern = false, flat = false, glass = false), effectsFor(Skin.BRAND))
+        assertEquals(SkinEffects(dotPattern = true, flat = true, glass = false), effectsFor(Skin.NOTHING))
+        assertEquals(SkinEffects(dotPattern = false, flat = false, glass = true), effectsFor(Skin.GLASS))
+        assertEquals(false, effectsFor(Skin.BRAND).glass)
+        assertEquals(false, effectsFor(Skin.NOTHING).glass)
     }
 
     private fun styles(t: Typography): List<TextStyle> = listOf(
@@ -79,6 +86,7 @@ class SkinStyleTest {
         val s = shapesFor(Skin.NOTHING)
         val b = shapesFor(Skin.BRAND)
         assertNotEquals(s.medium, b.medium)
-        assertEquals(b, shapesFor(Skin.GLASS))
+        assertEquals(RoundedCornerShape(22.dp), b.large)
+        assertEquals(RoundedCornerShape(28.dp), shapesFor(Skin.GLASS).large)
     }
 }

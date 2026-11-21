@@ -78,6 +78,9 @@ val LocalSkinTokens = staticCompositionLocalOf { BrandDark }
 
 val LocalSkin = staticCompositionLocalOf { Skin.BRAND }
 
+/** Estilo de vidrio del skin activo; null fuera de Glass. */
+val LocalGlassStyle = staticCompositionLocalOf<GlassStyle?> { null }
+
 object AppTheme {
     val colors: SkinTokens
         @Composable
@@ -93,6 +96,11 @@ object AppTheme {
         @Composable
         @ReadOnlyComposable
         get() = effectsFor(LocalSkin.current)
+
+    val glass: GlassStyle?
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalGlassStyle.current
 
     /** Cifras de dinero: familia numerica del skin con numeros tabulares para que alineen en columnas. */
     val moneyStyle: TextStyle
@@ -157,7 +165,8 @@ private fun colorSchemeFor(t: SkinTokens): ColorScheme {
 
 @Composable
 fun FinanceDashboardTheme(tokens: SkinTokens = BrandDark, skin: Skin = Skin.BRAND, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalSkinTokens provides tokens, LocalSkin provides skin) {
+    val glass = if (skin == Skin.GLASS) glassStyleFor(tokens.isDark) else null
+    CompositionLocalProvider(LocalSkinTokens provides tokens, LocalSkin provides skin, LocalGlassStyle provides glass) {
         MaterialTheme(
             colorScheme = colorSchemeFor(tokens),
             typography = typographyFor(fontsFor(skin)),

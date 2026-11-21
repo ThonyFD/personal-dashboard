@@ -80,7 +80,8 @@ fun CategoryDetailScreen(
     val total = transactions.sumOf { it.amount }
 
     Scaffold(
-        containerColor = AppTheme.colors.bg,
+        modifier = Modifier.skinBackground(),
+        containerColor = if (AppTheme.glass != null) Color.Transparent else AppTheme.colors.bg,
         topBar = {
             TopAppBar(
                 title = {
