@@ -126,6 +126,8 @@ Content behind glass needs something to refract: Glass uses a soft colorful back
 | Floating nav | yes | yes | yes | yes | n/a |
 | Morph animations | yes, respects `prefers-reduced-motion` | yes | yes | yes | no |
 
+Shipped on Android: no backdrop blur and no AGSL refraction. Compose has no backdrop blur without a library (Haze), and its current releases target a newer Compose than our BOM. Content does not scroll beneath the bars, so a translucent tint over the soft backdrop is used instead, which reads the same. Refraction is web Chromium only.
+
 Widgets in Glass: translucent tinted background over the wallpaper (the existing per-widget opacity slider still applies), bright rim highlight, large concentric radius.
 
 ### Custom dot-matrix font (sub-project)
