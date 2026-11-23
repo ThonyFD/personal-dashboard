@@ -37,10 +37,16 @@ class WidgetColors internal constructor(
     backgroundOpacity: Float,
     val skin: Skin
 ) {
+    /** Colores (dia, noche) de un token; [alpha] multiplica el alpha propio del token (Glass es translucido). */
+    internal fun colorPair(alpha: Float = 1f, pick: (SkinTokens) -> Color): Pair<Color, Color> {
+        val day = pick(light)
+        val night = pick(dark)
+        return day.copy(alpha = day.alpha * alpha) to night.copy(alpha = night.alpha * alpha)
+    }
+
     /** Color de un token con alpha opcional; [pick] elige el token de cada variante. */
     fun provider(alpha: Float = 1f, pick: (SkinTokens) -> Color): ColorProvider {
-        val day = pick(light).copy(alpha = alpha)
-        val night = pick(dark).copy(alpha = alpha)
+        val (day, night) = colorPair(alpha, pick)
         return when (mode) {
             ThemeMode.SYSTEM -> ColorProvider(day = day, night = night)
             ThemeMode.LIGHT -> ColorProvider(day)
