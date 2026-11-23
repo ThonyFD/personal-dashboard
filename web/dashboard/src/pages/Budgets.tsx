@@ -230,8 +230,8 @@ export default function Budgets() {
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="skin-flat-card" style={{
-          backgroundColor: 'var(--c-surface)',
+        <div className="skin-flat-card skin-glass-panel" style={{
+          backgroundColor: 'var(--c-overlay)',
           padding: '10px',
           border: '1px solid var(--c-hairline)',
           borderRadius: '4px',
@@ -518,7 +518,7 @@ export default function Budgets() {
           zIndex: 1000
         }}>
           <div style={{
-            backgroundColor: 'var(--c-surface)',
+            backgroundColor: 'var(--c-overlay)',
             padding: '2rem',
             borderRadius: '8px',
             width: '400px',

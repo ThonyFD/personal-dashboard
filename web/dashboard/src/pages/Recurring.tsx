@@ -252,8 +252,8 @@ export default function Recurring() {
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="skin-flat-card" style={{
-          backgroundColor: 'var(--c-surface)',
+        <div className="skin-flat-card skin-glass-panel" style={{
+          backgroundColor: 'var(--c-overlay)',
           padding: '10px',
           border: '1px solid var(--c-hairline)',
           borderRadius: '4px',

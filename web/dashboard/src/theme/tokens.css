@@ -8,6 +8,8 @@
   --c-white: #FFFFFF;
   --c-bg: #081022;
   --c-surface: #111A2E;
+  /* Opaque pop-ups (tooltips, modals). Equals --c-surface outside Glass. */
+  --c-overlay: #111A2E;
   --c-surface-2: #0d1524;
   --c-surface-raised: #17223A;
   --c-hairline: #1F2B45;
@@ -51,6 +53,7 @@
   --c-white: #FFFFFF;
   --c-bg: #F4FAFC;
   --c-surface: #FFFFFF;
+  --c-overlay: #FFFFFF;
   --c-surface-2: #EAF2F6;
   --c-surface-raised: #E2ECF2;
   --c-hairline: #D3DEE6;
@@ -92,6 +95,7 @@
   --c-white: #FFFFFF;
   --c-bg: #000000;
   --c-surface: #111111;
+  --c-overlay: #111111;
   --c-surface-2: #0A0A0A;
   --c-surface-raised: #1A1A1A;
   --c-hairline: #2A2A2A;
@@ -132,6 +136,7 @@
   --c-white: #FFFFFF;
   --c-bg: #F2F2F2;
   --c-surface: #FFFFFF;
+  --c-overlay: #FFFFFF;
   --c-surface-2: #EAEAEA;
   --c-surface-raised: #E0E0E0;
   --c-hairline: #CCCCCC;
@@ -176,6 +181,7 @@
   --c-surface-2: #121829;
   --c-surface-raised: rgba(255, 255, 255, 0.14);
   --c-surface-solid: #1A2136;
+  --c-overlay: #1A2136;
   --c-hairline: rgba(255, 255, 255, 0.16);
   --c-muted: #9CA2B0;
   --c-border: color-mix(in srgb, #FFFFFF 16%, transparent);
@@ -222,6 +228,7 @@
   --c-surface-2: #E4E9F2;
   --c-surface-raised: rgba(255, 255, 255, 0.80);
   --c-surface-solid: #F8FAFD;
+  --c-overlay: #F8FAFD;
   --c-hairline: #D5DCE8;
   --c-muted: #5F6677;
   --c-border: color-mix(in srgb, #0A0E1A 10%, transparent);

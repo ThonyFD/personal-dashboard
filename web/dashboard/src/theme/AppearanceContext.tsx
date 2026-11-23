@@ -81,7 +81,7 @@ function readChartColors(): ChartColors {
     series: Array.from({ length: 8 }, (_, i) => get(`--c-chart-${i + 1}`)),
     text: get('--c-text-2'),
     grid: get('--c-hairline'),
-    tooltipBg: get('--c-surface'),
+    tooltipBg: get('--c-overlay'),
   }
 }
 

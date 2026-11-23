@@ -116,3 +116,20 @@ describe.each([
     })
   })
 })
+
+describe('overlay token', () => {
+  it.each([
+    ['brand dark', dark],
+    ['brand light', light],
+    ['nothing dark', nothingDark],
+    ['nothing light', nothingLight],
+  ])('%s overlay equals surface', (_name, t) => {
+    expect(t['--c-overlay']).toBe(t['--c-surface'])
+  })
+  it.each([
+    ['glass dark', glassDark],
+    ['glass light', glassLight],
+  ])('%s overlay is the opaque solid surface', (_name, t) => {
+    expect(t['--c-overlay']).toBe(t['--c-surface-solid'])
+  })
+})
