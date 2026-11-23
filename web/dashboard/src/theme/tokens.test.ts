@@ -108,12 +108,34 @@ describe.each([
         expect(contrastRatio(t['--c-text'], s)).toBeGreaterThanOrEqual(4.5)
         expect(contrastRatio(t['--c-text-2'], s)).toBeGreaterThanOrEqual(4.5)
       })
-      it('tertiary text, negative and green meet 3:1', () => {
+      it('tertiary text meets 3:1', () => {
         expect(contrastRatio(t['--c-text-3'], s)).toBeGreaterThanOrEqual(3)
-        expect(contrastRatio(t['--c-negative'], s)).toBeGreaterThanOrEqual(3)
-        expect(contrastRatio(t['--c-green'], s)).toBeGreaterThanOrEqual(3)
+      })
+      it('negative and green (money text) meet 4.5:1', () => {
+        expect(contrastRatio(t['--c-negative'], s)).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(t['--c-green'], s)).toBeGreaterThanOrEqual(4.5)
       })
     })
+  })
+  describe('--c-surface-solid fallback', () => {
+    const s = t['--c-surface-solid']
+    it('text, secondary text, negative and green meet 4.5:1', () => {
+      for (const k of ['--c-text', '--c-text-2', '--c-negative', '--c-green']) {
+        expect(contrastRatio(t[k], s), k).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+    it('tertiary text meets 3:1', () => {
+      expect(contrastRatio(t['--c-text-3'], s)).toBeGreaterThanOrEqual(3)
+    })
+  })
+  it('chart-4 equals negative', () => {
+    expect(t['--c-chart-4']).toBe(t['--c-negative'])
+  })
+})
+
+describe('glass dark chart', () => {
+  it('chart-7 equals muted', () => {
+    expect(glassDark['--c-chart-7']).toBe(glassDark['--c-muted'])
   })
 })
 

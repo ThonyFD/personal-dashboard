@@ -119,10 +119,16 @@ class SkinTest {
                 check("text/$sn@$base", t.text, s, 4.5)
                 check("textSecondary/$sn@$base", t.textSecondary, s, 4.5)
                 check("textPassive/$sn@$base", t.textPassive, s, 3.0)
-                check("negative/$sn@$base", t.negative, s, 3.0)
-                check("positive/$sn@$base", t.positive, s, 3.0)
+                check("negative/$sn@$base", t.negative, s, 4.5)
+                check("positive/$sn@$base", t.positive, s, 4.5)
             }
         }
+        assertEquals("$name chart[3] == negative", t.negative, t.chart[3])
+    }
+
+    @Test
+    fun glassDarkChart7EqualsPassive() {
+        assertEquals(GlassDark.textPassive, GlassDark.chart[6])
     }
 
     @Test

@@ -149,7 +149,7 @@ val GlassDark = SkinTokens(
     bg = Color(0xFF0A0E1A),
     surfaceLow = Color(0xFF121829),
     surface = Color(0x14FFFFFF),
-    surfaceRaised = Color(0x24FFFFFF),
+    surfaceRaised = Color(0x1FFFFFFF),
     hairline = Color(0x29FFFFFF),
     text = Color(0xFFFFFFFF),
     textSecondary = Color(0xFFC7CBD6),
@@ -157,12 +157,12 @@ val GlassDark = SkinTokens(
     accent = Color(0xFF5AA2FF),
     onAccent = Color(0xFF0A0E1A),
     positive = Color(0xFF30D158),
-    negative = Color(0xFFFF7A72),
+    negative = Color(0xFFFF958E),
     warning = Color(0xFFFFD60A),
     depth = Color(0xFFBF5AF2),
     chart = listOf(
-        Color(0xFF5AA2FF), Color(0xFF30D158), Color(0xFFBF5AF2), Color(0xFFFF7A72),
-        Color(0xFFFFD60A), Color(0xFF64D2FF), Color(0xFF8E94A3), Color(0xFFFF9F0A)
+        Color(0xFF5AA2FF), Color(0xFF30D158), Color(0xFFBF5AF2), Color(0xFFFF958E),
+        Color(0xFFFFD60A), Color(0xFF64D2FF), Color(0xFF9CA2B0), Color(0xFFFF9F0A)
     ),
     isDark = true
 )
@@ -197,7 +197,7 @@ data class GlassStyle(
 )
 
 val GlassStyleDark = GlassStyle(
-    backdrop = listOf(Color(0xFF1B2A5E), Color(0xFF3A1F5C), Color(0xFF0B3D41)),
+    backdrop = listOf(Color(0xFF17234D), Color(0xFF2E1B4C), Color(0xFF0B3137)),
     rim = Color(0x47FFFFFF),
     highlight = Color(0x2EFFFFFF)
 )
