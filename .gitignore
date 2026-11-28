@@ -178,6 +178,8 @@ oauth-credential.json
 !package.txt
 !design/fonts/*.txt
 *.html
+# Vite entry of the dashboard: CI builds it (.github/workflows/deploy-web.yml).
+!web/dashboard/index.html
 populate-categories-simple.js
 populate-categories-sql.py
 check-merchants.ts
