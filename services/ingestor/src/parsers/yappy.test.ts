@@ -15,7 +15,7 @@ function message(subject: string): GmailMessage {
     snippet: '',
     historyId: '1',
     internalDate: '1762139820000',
-    payload: { mimeType: 'multipart/related', headers: [{ name: 'Subject', value: subject }] },
+    payload: { headers: [{ name: 'Subject', value: subject }] },
   };
 }
 
@@ -37,6 +37,19 @@ describe('Yappy counterparty extraction', () => {
     expect(parser.parse(html, message(send))).toMatchObject({
       type: 'transfer', amount: 10, merchant: 'Julia Pérez (60000000)',
     });
+  });
+
+  it('recognizes the Pagado a merchant block without a phone number', () => {
+    const html = `<strong>Pagaste por Yappy</strong><strong>$12.50</strong>
+      <p class="label"><span>Pagado a</span></p><br />
+      <p><strong class="name">Café&nbsp; &amp; Mercado</strong></p>
+      <p><strong>Nombre del pie del correo</strong></p>`;
+    const receipt = message('¡Pagaste por Yappy!');
+    expect(parser.parse(html, receipt)).toMatchObject({
+      merchant: 'Café & Mercado', type: 'transfer', amount: 12.50,
+    });
+    expect(parser.parse(html.replace('Pagado a', 'Mensaje'), receipt)?.merchant)
+      .toBe('Yappy Payment');
   });
 
   it.each([

@@ -187,6 +187,22 @@ export class YappyParser extends BaseParser {
       return null;
     }
 
+    // Merchant receipts have a labeled name, but no phone icon or number.
+    // Match the adjacent paragraphs, not an unrelated strong tag (amount/footer).
+    if (isSend) {
+      const paidTo = html.match(
+        /<p\b[^>]*>\s*<span\b[^>]*>\s*Pagado\s+a\s*:?\s*<\/span>\s*<\/p>\s*<br\s*\/?\s*>\s*<p\b[^>]*>\s*<strong\b[^>]*>([^<]+)<\/strong>\s*<\/p>/i
+      );
+      if (paidTo) {
+        const name = paidTo[1]
+          .replace(/&(?:nbsp|#160);/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (/\p{L}/u.test(name)) return name;
+      }
+    }
+
     try {
       // Extract name from HTML
       // Pattern for sent: <strong>Name</strong><strong> LastName</strong>
