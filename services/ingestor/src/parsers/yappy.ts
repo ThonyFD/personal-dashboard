@@ -7,6 +7,7 @@ const YAPPY_CONFIG: ParserConfig = {
   senderPatterns: [/@yappy\.com\.pa$/, /@bancogeneral\.com$/],
   subjectPatterns: [/yappy/i, /pago realizado/i, /transferencia/i],
   bodyPatterns: [/yappy/i],
+  htmlBodyFallback: true,
 };
 
 export class YappyParser extends BaseParser {
@@ -14,10 +15,8 @@ export class YappyParser extends BaseParser {
     super(YAPPY_CONFIG);
   }
 
-  // The email subject is the only reliable direction signal: Yappy emails are
-  // HTML-only and the sync pipeline only extracts text/plain parts, so parsers
-  // receive just the Gmail snippet as the body. We therefore classify off the
-  // subject first, falling back to body cues only when the subject is unknown.
+  // Use the subject first for direction, even when the email body is only a
+  // Gmail snippet. Use the full HTML body when available to find the counterparty.
 
   // Outgoing (money leaves the account) — debit / transfer.
   // "Enviaste un Yappy", "Pagaste por Yappy".
@@ -108,6 +107,15 @@ export class YappyParser extends BaseParser {
       return htmlMerchant;
     }
 
+    // Gmail snippets collapse line breaks. Stop at the next
+    // receipt field rather than treating the rest of the snippet as a name.
+    const label = isSend ? '(?:A|Para)' : '(?:De|From)';
+    const inline = text.match(new RegExp(
+      `(?:^|\\s)${label}:[ \\t]*([^\\r\\n]+?)(?=[ \\t]+(?:fecha|confirmaci[oó]n|referencia|monto):)`,
+      'i'
+    ));
+    if (inline?.[1].trim()) return inline[1].trim();
+
     // Fallback to plain text patterns
     // For send transactions, look for recipient name and phone
     // Format: "A: Binyu Xie (61944111)" or "Enviaste a: Binyu Xie"
@@ -177,6 +185,22 @@ export class YappyParser extends BaseParser {
     // Check if this is HTML content
     if (!html.includes('<') || !html.includes('>')) {
       return null;
+    }
+
+    // Merchant receipts have a labeled name, but no phone icon or number.
+    // Match the adjacent paragraphs, not an unrelated strong tag (amount/footer).
+    if (isSend) {
+      const paidTo = html.match(
+        /<p\b[^>]*>\s*<span\b[^>]*>\s*Pagado\s+a\s*:?\s*<\/span>\s*<\/p>\s*<br\s*\/?\s*>\s*<p\b[^>]*>\s*<strong\b[^>]*>([^<]+)<\/strong>\s*<\/p>/i
+      );
+      if (paidTo) {
+        const name = paidTo[1]
+          .replace(/&(?:nbsp|#160);/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (/\p{L}/u.test(name)) return name;
+      }
     }
 
     try {
