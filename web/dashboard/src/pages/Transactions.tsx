@@ -202,8 +202,10 @@ export default function Transactions() {
 
   const handleClearMerchant = () => {
     setSearchParams({}, { replace: true })
-    // The whole history came with the merchant link; dates the user picked stay.
-    if (startDate === '') setStartDate(DEFAULT_START_DATE)
+    // Back to the current month only if the range is still the one the merchant
+    // link set (whole history up to today). A range the user touched stays, so
+    // clearing can never leave a start date after the end date.
+    if (startDate === '' && endDate === DEFAULT_END_DATE) setStartDate(DEFAULT_START_DATE)
     setCurrentPage(1)
   }
 
