@@ -1,40 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchStats } from '../api/supabase-data-client'
+import { fetchStats, triggerEmailSync } from '../api/supabase-data-client'
 import { format, parse } from 'date-fns'
 import { formatCurrency, formatSignedAmount, amountColor } from '../utils/format'
 import { useState, useMemo } from 'react'
 import { getDateRange, type PeriodType } from '../utils/dateRange'
 import { TransactionDetailModal } from '../components/TransactionDetailModal'
-
-const GITHUB_OWNER = 'ThonyFD'
-const GITHUB_REPO = 'personal-dashboard'
-const WORKFLOW_FILE = 'daily-email-sync.yml'
-const GITHUB_REF = 'main'
-
-async function triggerEmailSync(lookbackDays?: number): Promise<void> {
-  const token = import.meta.env.VITE_GITHUB_TOKEN
-  if (!token) throw new Error('VITE_GITHUB_TOKEN is not set')
-
-  const body: Record<string, unknown> = { ref: GITHUB_REF }
-  if (lookbackDays) body.inputs = { lookback_days: String(lookbackDays) }
-
-  const res = await fetch(
-    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    }
-  )
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`GitHub API error ${res.status}: ${text}`)
-  }
-}
 
 const SYNC_BUTTON_STYLES: Record<string, { background: string; color: string; border: string }> = {
   success: { background: 'color-mix(in srgb, var(--c-green) 8%, transparent)', color: 'var(--c-green)', border: '1px solid color-mix(in srgb, var(--c-green) 40%, transparent)' },
