@@ -1,6 +1,6 @@
 # Late-fee payment alerts - design
 
-Date: 2026-11-29. Status: approach 1 (rules in the database) chosen by the owner; builder-check questions answered by the owner; design pending owner approval.
+Date: 2026-11-29. Status: approach 1 (rules in the database) chosen by the owner; builder-check questions answered by the owner; design approved by the owner 2026-11-29.
 
 ## Intent
 
