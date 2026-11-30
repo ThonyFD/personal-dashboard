@@ -35,14 +35,23 @@ export function generateIdempotencyKey(
   return sha256(`${provider}|${emailId}|${day}|${amount}|${merchant.toLowerCase()}`);
 }
 
+/**
+ * Merchant identity key (merchants.normalized_name, unique).
+ *
+ * Only lowercase letters and digits are kept, spaces included in what is dropped:
+ * banks and Yappy write the same merchant as "ACME.COM/BILL" or "ACME.COM BILL",
+ * "MC BURGERS" or "MCBURGERS", "SOL & LUNA CAFE" or "SolLunaCafe".
+ *
+ * get_or_create_merchant() reduces the key it receives the same way, so the
+ * database and this function always agree. Changing this function needs a
+ * migration that re-keys the existing merchants, or merchants split in two.
+ */
 export function normalizeMerchantName(name: string): string {
   return name
-    .normalize('NFD')                  // Decompose ñ → n + combining tilde (matches SQL unaccent)
+    .normalize('NFD')                  // Decompose ñ → n + combining tilde
     .replace(/[̀-ͯ]/g, '')   // Strip combining diacritical marks
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')       // Strip remaining special characters
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[^a-z0-9]/g, '');        // Keep letters and digits only
 }
 
 export function simpleNormalizeMerchantName(name: string): string {
