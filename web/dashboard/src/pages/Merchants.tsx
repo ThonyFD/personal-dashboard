@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, parse } from 'date-fns'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { MerchantLinkState } from './Transactions'
 import {
   DEFAULT_MERCHANT_SORT,
+  fetchMerchantById,
   fetchMerchantsPaginated,
   markMerchantOwnAccountById,
   updateMerchantCategoryById,
@@ -13,6 +14,7 @@ import { formatCurrency } from '../utils/format'
 import { getCategoryColor, getCategoryIcon } from '../utils/categories'
 import { fetchCategories } from '../api/categories-client'
 import { useState, useEffect } from 'react'
+import { MERCHANT_PARAM, merchantTransactionsPath, parseMerchantParam } from '../lib/transaction-actions'
 
 // Select value for "own account": transfers between the owner's own accounts,
 // which count against no budget and belong to no category.
@@ -71,14 +73,23 @@ export default function Merchants() {
   const [isSearching, setIsSearching] = useState(false)
   const [sort, setSort] = useState<MerchantSort>(DEFAULT_MERCHANT_SORT)
 
+  // ?merchant=<id> ("Ir al merchant" in a transaction's detail) shows only that merchant.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusedMerchantId = parseMerchantParam(searchParams.get(MERCHANT_PARAM))
+
   const queryClient = useQueryClient()
-  const merchantsQueryKey = ['merchants', currentPage, searchTerm, categoryFilter, sort.key, sort.ascending]
+  const merchantsQueryKey = ['merchants', currentPage, searchTerm, categoryFilter, sort.key, sort.ascending, focusedMerchantId]
 
   const { data: paginatedData, isLoading, error } = useQuery({
     queryKey: merchantsQueryKey,
     queryFn: async () => {
       setIsSearching(true)
       try {
+        if (focusedMerchantId !== null) {
+          const merchant = await fetchMerchantById(focusedMerchantId)
+          const count = merchant ? 1 : 0
+          return { merchants: merchant ? [merchant] : [], totalCount: count, totalPages: count }
+        }
         const result = await fetchMerchantsPaginated(currentPage, pageSize, searchTerm, categoryFilter, sort)
         return result
       } finally {
@@ -143,6 +154,8 @@ export default function Merchants() {
       // cached page and sort order still has the old category, and sorting by
       // category moves the merchant, so refetch them all from the server.
       queryClient.invalidateQueries({ queryKey: ['merchants'] })
+      // A transaction's detail reads the merchant on its own key.
+      queryClient.invalidateQueries({ queryKey: ['merchant'] })
     },
     onError: (error, _variables, context) => {
       // If the mutation fails, use the context returned from onMutate to roll back
@@ -174,7 +187,15 @@ export default function Merchants() {
     setSelectedCategoryId(15)
   }
 
+  const showAllMerchants = () => {
+    if (focusedMerchantId === null) return
+    const next = new URLSearchParams(searchParams)
+    next.delete(MERCHANT_PARAM)
+    setSearchParams(next)
+  }
+
   const handleSearch = () => {
+    showAllMerchants() // A search looks through every merchant
     setSearchTerm(searchInput)
     setCurrentPage(1) // Reset to first page when searching
   }
@@ -193,6 +214,7 @@ export default function Merchants() {
   }
 
   const handleCategoryFilterChange = (category: string) => {
+    showAllMerchants()
     setCategoryFilter(category)
     setCurrentPage(1) // Reset to first page when filtering
   }
@@ -219,6 +241,45 @@ export default function Merchants() {
           Click Edit to change merchant category
         </div>
       </div>
+
+      {focusedMerchantId !== null && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            marginBottom: '1rem',
+            padding: '0.6rem 0.8rem',
+            borderRadius: '6px',
+            border: '1px solid color-mix(in srgb, var(--c-primary) 45%, transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--c-primary) 10%, transparent)',
+            fontSize: '0.9rem',
+          }}
+        >
+          <span>
+            {merchants.length > 0
+              ? 'Mostrando el merchant de la transacción.'
+              : 'Ese merchant ya no existe.'}
+          </span>
+          <button
+            type="button"
+            onClick={showAllMerchants}
+            style={{
+              padding: '0.35rem 0.75rem',
+              cursor: 'pointer',
+              backgroundColor: 'var(--c-surface)',
+              color: 'var(--c-text-2)',
+              border: '1px solid var(--c-hairline)',
+              borderRadius: '4px',
+              fontSize: '0.85rem',
+            }}
+          >
+            Ver todos los merchants
+          </button>
+        </div>
+      )}
 
       {/* Search and Filter Controls - Mobile Responsive */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1rem' }}>
@@ -328,7 +389,7 @@ export default function Merchants() {
                     {merchant.inDatabase ? (
                       <Link
                         className="merchant-link"
-                        to={`/finance/transactions?merchant=${merchant.id}`}
+                        to={merchantTransactionsPath(merchant.id)}
                         state={{ merchantName: merchant.name } satisfies MerchantLinkState}
                         title="Show this merchant's transactions"
                       >
