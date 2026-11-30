@@ -12,6 +12,8 @@ import {
   deleteManualTransfer as _deleteManualTransfer,
   fetchMerchants as _fetchMerchants,
   fetchMerchantsPaginated as _fetchMerchantsPaginated,
+  fetchMerchantById as _fetchMerchantById,
+  fetchGmailMessageId as _fetchGmailMessageId,
   updateMerchantCategory as _updateMerchantCategory,
   markMerchantOwnAccount as _markMerchantOwnAccount,
   fetchMonthlyIncomes as _fetchMonthlyIncomes,
@@ -152,6 +154,11 @@ export const fetchMerchantsPaginated = (
 ) => _fetchMerchantsPaginated(supabase, page, pageSize, searchTerm, categoryFilter, sort);
 
 export { DEFAULT_MERCHANT_SORT };
+
+export const fetchMerchantById = (id: number) => _fetchMerchantById(supabase, id);
+
+/** Gmail id of the email a transaction came from, to open it in Gmail. */
+export const fetchGmailMessageId = (emailId: number) => _fetchGmailMessageId(supabase, emailId);
 
 export const fetchMerchants = () => _fetchMerchants(supabase);
 

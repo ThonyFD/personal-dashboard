@@ -67,6 +67,14 @@ export async function fetchMerchantsPaginated(
   return { merchants, totalCount, totalPages: Math.ceil(totalCount / pageSize) };
 }
 
+/** One merchant with its stats, or null if it does not exist. */
+export async function fetchMerchantById(client: SupabaseClient, id: number): Promise<Merchant | null> {
+  const { data, error } = await client.from('v_merchant_stats').select('*').eq('id', id);
+  if (error) throw error;
+  const row = (data ?? [])[0];
+  return row ? mapMerchantRow(row) : null;
+}
+
 export async function fetchMerchants(client: SupabaseClient): Promise<Merchant[]> {
   const all: Merchant[] = [];
   let page = 1;

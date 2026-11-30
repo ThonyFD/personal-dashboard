@@ -49,6 +49,7 @@ export {
 export {
   DEFAULT_MERCHANT_SORT,
   fetchMerchants,
+  fetchMerchantById,
   fetchMerchantsPaginated,
   updateMerchantCategory,
   markMerchantOwnAccount,
@@ -61,7 +62,7 @@ export {
   deleteCategory,
 } from './categories.js';
 
-export { getLastProcessedEmail, fetchParsedGmailMessageIds } from './emails.js';
+export { getLastProcessedEmail, fetchParsedGmailMessageIds, fetchGmailMessageId } from './emails.js';
 
 export {
   getPendingPaymentsNextDays,
