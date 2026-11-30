@@ -82,6 +82,7 @@ export default function Transactions() {
   useEffect(() => {
     if (merchantId === undefined) return
     setStartDate('')
+    setEndDate(DEFAULT_END_DATE) // a past end date would hide its newer transactions
     setCurrentPage(1)
   }, [merchantId])
 
