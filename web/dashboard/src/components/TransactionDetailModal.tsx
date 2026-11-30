@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { isManualTransaction } from '@personal-dashboard/supabase-queries'
 import { deleteManualTransfer, fetchTransactionDetail } from '../api/supabase-data-client'
 import { MANUAL_TRANSFER_STALE_QUERIES } from '../lib/manual-transfer'
+import { TransactionActions } from './TransactionActions'
 import { formatSignedAmount, amountColor } from '../utils/format'
 
 interface TransactionDetailModalProps {
@@ -130,6 +131,8 @@ export function TransactionDetailModal({ transactionId, onClose }: TransactionDe
             ×
           </button>
         </div>
+
+        {data && <TransactionActions detail={data} onNavigate={onClose} />}
 
         <div style={{ padding: '0.8rem 1.4rem 1.3rem', overflowY: 'auto' }}>
           {isLoading && <div style={{ color: 'var(--c-muted)', padding: '1rem 0' }}>Loading…</div>}
