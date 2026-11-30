@@ -26,6 +26,8 @@ import {
   updateManualTransaction as _updateManualTransaction,
   deleteManualTransaction as _deleteManualTransaction,
   toggleManualTransactionPaid as _toggleManualTransactionPaid,
+  getLateFeeAlerts as _getLateFeeAlerts,
+  setLateFee as _setLateFee,
   createPushSubscription as _createPushSubscription,
   deactivateSubscription as _deactivateSubscription,
   getActivePushSubscriptionsByEmail as _getActivePushSubscriptionsByEmail,
@@ -72,6 +74,9 @@ export type {
   MerchantSortKey,
   MonthlyIncome,
   ManualTransaction,
+  LateFeeAlert,
+  SetLateFeeInput,
+  SetLateFeeResult,
   DayBlock,
   FrequencyType,
   HabitStatus,
@@ -259,7 +264,7 @@ export const fetchManualTransactions = (year: number, month: number, isPaid?: bo
   _fetchManualTransactions(supabase, year, month, isPaid);
 
 export const createManualTransaction = (
-  transaction: Omit<import('@personal-dashboard/supabase-queries').ManualTransaction, 'id'>,
+  transaction: import('@personal-dashboard/supabase-queries').NewManualTransaction,
 ) => _createManualTransaction(supabase, transaction);
 
 export const updateManualTransaction = (
@@ -271,6 +276,13 @@ export const deleteManualTransaction = (id: number) => _deleteManualTransaction(
 
 export const toggleManualTransactionPaidStatus = (id: number, isPaid: boolean) =>
   _toggleManualTransactionPaid(supabase, id, isPaid);
+
+/** Today's late-fee alerts (Panama date, overdue included until paid). */
+export const fetchLateFeeAlerts = () => _getLateFeeAlerts(supabase);
+
+export const setManualTransactionLateFee = (
+  input: import('@personal-dashboard/supabase-queries').SetLateFeeInput,
+) => _setLateFee(supabase, input);
 
 // ─── Push Notifications ───────────────────────────────────────────────────────
 
