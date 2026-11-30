@@ -13,6 +13,7 @@ import {
 import { formatCurrency, formatSignedAmount, amountColor } from '../utils/format'
 import { TransactionDetailModal } from '../components/TransactionDetailModal'
 import { ManualTransferForm } from '../components/ManualTransferForm'
+import { MERCHANT_PARAM, parseMerchantParam } from '../lib/transaction-actions'
 
 const DEFAULT_INCOME_PERIOD = format(new Date(), 'yyyy-MM')
 const DEFAULT_START_DATE = format(startOfMonth(new Date()), 'yyyy-MM-dd')
@@ -37,17 +38,12 @@ export interface MerchantLinkState {
   merchantName?: string
 }
 
-/** `?merchant=<id>`: a positive integer, anything else means no merchant filter. */
-function parseMerchantId(value: string | null): number | undefined {
-  const id = Number(value)
-  return Number.isInteger(id) && id > 0 ? id : undefined
-}
-
 export default function Transactions() {
   const queryClient = useQueryClient()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const merchantId = parseMerchantId(searchParams.get('merchant'))
+  // `?merchant=<id>`: a positive integer, anything else means no merchant filter.
+  const merchantId = parseMerchantParam(searchParams.get(MERCHANT_PARAM)) ?? undefined
   const merchantName = (location.state as MerchantLinkState | null)?.merchantName
   const [searchTerm, setSearchTerm] = useState('')
   const [typeFilter, setTypeFilter] = useState<string>('all')
@@ -80,6 +76,14 @@ export default function Transactions() {
     }),
     [deferredSearchTerm, typeFilter, channelFilter, providerFilter, merchantId]
   )
+
+  // A merchant picked while the page is already open ("Ver sus transacciones" in a
+  // transaction's detail) opens its whole history too, like a link on arrival.
+  useEffect(() => {
+    if (merchantId === undefined) return
+    setStartDate('')
+    setCurrentPage(1)
+  }, [merchantId])
 
   const {
     data: paginatedData,

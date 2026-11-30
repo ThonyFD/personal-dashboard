@@ -38,3 +38,14 @@ export async function fetchParsedGmailMessageIds(
   }
   return parsed;
 }
+
+/** Gmail id of a stored email, to open the original message. Null if it is gone. */
+export async function fetchGmailMessageId(client: SupabaseClient, emailId: number): Promise<string | null> {
+  const { data, error } = await client
+    .from('emails')
+    .select('gmail_message_id')
+    .eq('id', emailId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { gmail_message_id: string } | null)?.gmail_message_id ?? null;
+}
