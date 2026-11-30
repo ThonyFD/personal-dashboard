@@ -200,8 +200,6 @@ export default function MonthlyControl() {
     setCurrentDate(addMonths(currentDate, 1))
   }
 
-  const isCurrentMonth = format(currentDate, 'yyyy-MM') === format(new Date(), 'yyyy-MM')
-
   // Income management
   const handleAddIncome = () => {
     setIsAddingIncome(true)
@@ -467,11 +465,7 @@ export default function MonthlyControl() {
             ◀ {format(subMonths(currentDate, 1), 'MMM yyyy')}
           </button>
           <h2 className="current-month">{monthName.toUpperCase()}</h2>
-          <button
-            onClick={handleNextMonth}
-            className="nav-btn"
-            disabled={isCurrentMonth}
-          >
+          <button onClick={handleNextMonth} className="nav-btn">
             {format(addMonths(currentDate, 1), 'MMM yyyy')} ▶
           </button>
         </div>

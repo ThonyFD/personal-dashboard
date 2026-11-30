@@ -35,6 +35,7 @@ import {
   getLastProcessedEmail,
 } from '@personal-dashboard/supabase-queries';
 import { budgetAlertsEnabled, processBudgetAlertsSafely, supabaseBudgetAlertDeps } from './budget-alerts';
+import { extractEmailBody } from './lib/gmail-body';
 import { Logger } from '../../services/ingestor/src/utils/logger';
 
 
@@ -318,54 +319,6 @@ class DailyEmailSync {
   }
 
   /**
-   * Extract email body from Gmail message.
-   * Prefers the text/plain part. When `allowHtml` is set (parsers that opt in via
-   * `htmlBodyFallback`), an HTML-only email falls back to its text/html part
-   * instead of the truncated Gmail snippet.
-   */
-  private extractEmailBody(message: GmailMessage, allowHtml = false): string {
-    function decodeBase64(data: string): string {
-      return Buffer.from(
-        data.replace(/-/g, '+').replace(/_/g, '/'),
-        'base64'
-      ).toString('utf-8');
-    }
-
-    function extractFromPart(part: any, mimeType: string): string {
-      if (part.mimeType === mimeType && part.body?.data) {
-        return decodeBase64(part.body.data);
-      }
-
-      if (part.parts) {
-        for (const subPart of part.parts) {
-          const text = extractFromPart(subPart, mimeType);
-          if (text) return text;
-        }
-      }
-
-      return '';
-    }
-
-    function extractFromParts(mimeType: string): string {
-      for (const part of message.payload.parts ?? []) {
-        const text = extractFromPart(part, mimeType);
-        if (text) return text;
-      }
-      return '';
-    }
-
-    let body = '';
-    if (message.payload.body?.data) {
-      body = decodeBase64(message.payload.body.data);
-    }
-
-    if (!body) body = extractFromParts('text/plain');
-    if (!body && allowHtml) body = extractFromParts('text/html');
-
-    return body || message.snippet || '';
-  }
-
-  /**
    * Get header value from Gmail message
    */
   private getHeader(message: GmailMessage, headerName: string): string | undefined {
@@ -404,7 +357,7 @@ class DailyEmailSync {
       const subject = this.getHeader(message, 'Subject') || '';
       const receivedAt = new Date(parseInt(message.internalDate));
       const provider = this.parserRegistry.detectProvider(message, senderEmail, subject);
-      const emailBody = this.extractEmailBody(message, this.parserRegistry.wantsHtmlBody(provider));
+      const emailBody = extractEmailBody(message, this.parserRegistry.wantsHtmlBody(provider));
       const bodyHash = generateEmailBodyHash(emailBody);
 
       // Store email in database
