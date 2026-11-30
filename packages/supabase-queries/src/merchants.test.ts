@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  fetchMerchantById,
   fetchMerchantsPaginated,
   markMerchantOwnAccount,
   updateMerchantCategory,
@@ -127,5 +128,20 @@ describe('merchant sorting', () => {
       [5, '2026-11-20'],
       [0, null],
     ]);
+  });
+});
+
+describe('fetchMerchantById', () => {
+  it('reads one merchant from v_merchant_stats by id', async () => {
+    const { client, calls } = selectClient([{ id: 7, name: 'CAFE', category_id: 3, is_own_account: false }]);
+    const merchant = await fetchMerchantById(client, 7);
+    expect(calls).toContainEqual({ method: 'from', args: ['v_merchant_stats'] });
+    expect(calls).toContainEqual({ method: 'eq', args: ['id', 7] });
+    expect(merchant).toMatchObject({ id: 7, name: 'CAFE', categoryId: 3, isOwnAccount: false });
+  });
+
+  it('is null when the merchant does not exist', async () => {
+    const { client } = selectClient([]);
+    expect(await fetchMerchantById(client, 99)).toBeNull();
   });
 });
