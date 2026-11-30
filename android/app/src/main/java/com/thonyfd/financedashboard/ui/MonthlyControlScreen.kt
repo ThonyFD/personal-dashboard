@@ -102,7 +102,6 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
         ym.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es")))
             .replaceFirstChar { it.uppercase() }
     }
-    val isCurrentMonth = ym == YearMonth.now()
 
     // Load data when month changes.
     // Shows full-screen loader only on first load per month (hasLoaded = false).
@@ -152,14 +151,8 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                             style = MaterialTheme.typography.titleLarge,
                             color = WHITE
                         )
-                        IconButton(
-                            onClick = { if (!isCurrentMonth) ym = ym.plusMonths(1) },
-                            enabled = !isCurrentMonth
-                        ) {
-                            Icon(
-                                Icons.Default.ChevronRight, null,
-                                tint = if (isCurrentMonth) AppTheme.colors.hairline else TEAL
-                            )
+                        IconButton(onClick = { ym = ym.plusMonths(1) }) {
+                            Icon(Icons.Default.ChevronRight, null, tint = TEAL)
                         }
                     }
                 },
