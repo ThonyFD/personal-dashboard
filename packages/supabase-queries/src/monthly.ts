@@ -112,9 +112,13 @@ export async function fetchManualTransactions(
   return (data ?? []).map(mapManualTxn);
 }
 
+export type NewManualTransaction =
+  Omit<ManualTransaction, 'id' | 'lateFee' | 'alertDaysBefore'>
+  & Partial<Pick<ManualTransaction, 'lateFee' | 'alertDaysBefore'>>;
+
 export async function createManualTransaction(
   client: SupabaseClient,
-  transaction: Omit<ManualTransaction, 'id'>,
+  transaction: NewManualTransaction,
 ): Promise<number> {
   const timestamp = new Date().toISOString();
   const { data, error } = await client
@@ -127,6 +131,8 @@ export async function createManualTransaction(
       is_paid: transaction.isPaid, notes: transaction.notes ?? null,
       merchant_id: transaction.merchantId ?? null,
       category_id: transaction.categoryId ?? null,
+      late_fee: transaction.lateFee ?? false,
+      alert_days_before: transaction.alertDaysBefore ?? 7,
       created_at: timestamp, updated_at: timestamp,
     })
     .select('id')
@@ -151,6 +157,8 @@ export async function updateManualTransaction(
   if (updates.notes !== undefined) patch.notes = updates.notes;
   if (updates.merchantId !== undefined) patch.merchant_id = updates.merchantId;
   if (updates.categoryId !== undefined) patch.category_id = updates.categoryId;
+  if (updates.lateFee !== undefined) patch.late_fee = updates.lateFee;
+  if (updates.alertDaysBefore !== undefined) patch.alert_days_before = updates.alertDaysBefore;
 
   const { error } = await client.from('manual_transactions').update(patch).eq('id', id);
   if (error) throw error;
@@ -192,6 +200,8 @@ function mapManualTxn(r: any): ManualTransaction {
     transactionType: r.transaction_type, paymentMethod: r.payment_method,
     isPaid: r.is_paid, notes: r.notes,
     merchantId: r.merchant_id, categoryId: r.category_id,
+    lateFee: r.late_fee ?? false,
+    alertDaysBefore: r.alert_days_before ?? 7,
   };
 }
 
