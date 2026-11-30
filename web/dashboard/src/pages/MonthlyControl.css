@@ -569,6 +569,91 @@
   color: var(--c-negative);
 }
 
+/* Late-fee alerts banner: overdue rows use the danger colour, upcoming ones warning. */
+.late-fee-banner {
+  border-color: color-mix(in srgb, var(--c-warning) 45%, var(--c-border));
+  overflow-x: visible;
+}
+
+.late-fee-banner .late-fee-banner-title {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.late-fee-banner-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.late-fee-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-md);
+  border-left: 3px solid var(--late-fee-accent);
+  background: color-mix(in srgb, var(--late-fee-accent) 8%, transparent);
+}
+
+.late-fee-banner-row.is-overdue {
+  --late-fee-accent: var(--c-negative);
+}
+
+.late-fee-banner-row.is-upcoming {
+  --late-fee-accent: var(--c-warning);
+}
+
+.late-fee-banner-label {
+  font-family: var(--f-label);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--late-fee-accent);
+  white-space: nowrap;
+}
+
+.late-fee-banner-desc {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.late-fee-banner-amount {
+  font-family: var(--f-numeric);
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.late-fee-banner-paid {
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--late-fee-accent);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.late-fee-banner-paid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--late-fee-accent) 18%, transparent);
+}
+
+.late-fee-banner-paid:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .month-navigator {

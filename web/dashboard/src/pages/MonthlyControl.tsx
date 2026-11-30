@@ -11,11 +11,14 @@ import {
   updateManualTransaction,
   deleteManualTransaction,
   toggleManualTransactionPaidStatus,
+  fetchLateFeeAlerts,
   type MonthlyIncome,
   type ManualTransaction,
+  type LateFeeAlert,
 } from '../api/supabase-data-client'
 import { fetchCategories, type Category } from '../api/categories-client'
 import { NotificationSettings } from '../components/NotificationSettings'
+import { LateFeeBanner } from '../components/LateFeeBanner'
 
 // Types
 interface CombinedTransaction {
@@ -49,6 +52,9 @@ export default function MonthlyControl() {
   const [previousBalance, setPreviousBalance] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isCopying, setIsCopying] = useState(false)
+  // Today's late-fee alerts, independent of the month on screen.
+  const [lateFeeAlerts, setLateFeeAlerts] = useState<LateFeeAlert[]>([])
+  const [payingLateFeeId, setPayingLateFeeId] = useState<number | null>(null)
 
   // Filter states
   const [isIncomesCollapsed, setIsIncomesCollapsed] = useState(true)
@@ -80,7 +86,34 @@ export default function MonthlyControl() {
     }
   }
 
+  const reloadLateFeeAlerts = async (): Promise<void> => {
+    try {
+      setLateFeeAlerts(await fetchLateFeeAlerts())
+    } catch (error) {
+      // The banner hides; the rest of the page keeps working.
+      console.error('Error loading late-fee alerts:', error)
+      setLateFeeAlerts([])
+    }
+  }
+
+  const handleLateFeePaid = async (id: number) => {
+    setPayingLateFeeId(id)
+    try {
+      await toggleManualTransactionPaidStatus(id, true)
+      setTransactions(prev => prev.map(t =>
+        t.id === `manual-${id}` ? { ...t, isPaid: true } : t
+      ))
+      await reloadLateFeeAlerts()
+    } catch (error) {
+      console.error('Error marking late-fee payment as paid:', error)
+      alert('Error al marcar el pago')
+    } finally {
+      setPayingLateFeeId(null)
+    }
+  }
+
   const loadMonthData = async () => {
+    void reloadLateFeeAlerts()
     setIsLoading(true)
     try {
       // Load incomes
@@ -306,6 +339,7 @@ export default function MonthlyControl() {
       setTransactions(transactions.map(t =>
         t.id === id ? { ...t, isPaid: !t.isPaid } : t
       ))
+      void reloadLateFeeAlerts()
     } catch (error) {
       console.error('Error toggling paid status:', error)
       alert('Error al cambiar el estado de pago')
@@ -364,6 +398,7 @@ export default function MonthlyControl() {
     try {
       await deleteManualTransaction(numericId)
       setTransactions(transactions.filter(txn => txn.id !== id))
+      void reloadLateFeeAlerts()
     } catch (error) {
       console.error('Error deleting transaction:', error)
       alert('Error al eliminar la transacción')
@@ -470,6 +505,12 @@ export default function MonthlyControl() {
           </button>
         </div>
       </div>
+
+      <LateFeeBanner
+        alerts={lateFeeAlerts}
+        payingId={payingLateFeeId}
+        onPaid={handleLateFeePaid}
+      />
 
       {/* Notification Settings */}
       <NotificationSettings />
