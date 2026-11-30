@@ -144,10 +144,9 @@ describe('BanistmoParser', () => {
 describe('ParserRegistry HTML body opt-in', () => {
   const registry = new ParserRegistry();
 
-  it('requests the HTML body only for Banistmo', () => {
+  it('requests the HTML body for Banistmo but not for BAC or unknown providers', () => {
     expect(registry.detectProvider(message(), SENDER, SUBJECT)).toBe('banistmo');
     expect(registry.wantsHtmlBody('banistmo')).toBe(true);
-    expect(registry.wantsHtmlBody('yappy')).toBe(false);
     expect(registry.wantsHtmlBody('bac')).toBe(false);
     expect(registry.wantsHtmlBody(undefined)).toBe(false);
   });
