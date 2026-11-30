@@ -17,7 +17,7 @@ import { Logger } from '../../../services/ingestor/src/utils/logger';
 export const DASHBOARD_URL = process.env.DASHBOARD_URL || 'https://personal-finantial-dashboard.web.app';
 
 /** Android notification channels created by the app (see PushSetup.kt). */
-export type PushChannel = 'budget_alerts' | 'payment_reminders';
+export type PushChannel = 'budget_alerts' | 'payment_reminders' | 'late_fee_alerts';
 
 export interface PushPayload {
   title: string;
