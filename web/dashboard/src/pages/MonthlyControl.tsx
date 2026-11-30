@@ -12,6 +12,7 @@ import {
   deleteManualTransaction,
   toggleManualTransactionPaidStatus,
   fetchLateFeeAlerts,
+  setManualTransactionLateFee,
   type MonthlyIncome,
   type ManualTransaction,
   type LateFeeAlert,
@@ -19,6 +20,14 @@ import {
 import { fetchCategories, type Category } from '../api/categories-client'
 import { NotificationSettings } from '../components/NotificationSettings'
 import { LateFeeBanner } from '../components/LateFeeBanner'
+import { LateFeeFields } from '../components/LateFeeFields'
+import {
+  initialLateFeeForm,
+  lateFeeFormError,
+  lateFeeFormValues,
+  saveWithLateFee,
+  type LateFeeValues,
+} from '../lib/late-fee'
 
 // Types
 interface CombinedTransaction {
@@ -38,7 +47,12 @@ interface CombinedTransaction {
   categoryName?: string
   categoryIcon?: string
   categoryColor?: string
+  lateFee: boolean
+  alertDaysBefore: number
 }
+
+const LATE_FEE_PARTIAL_SAVE =
+  'Se guardó la transacción, pero no se pudo actualizar "Genera recargo". Revisa los meses siguientes.'
 
 export default function MonthlyControl() {
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -143,6 +157,8 @@ export default function MonthlyControl() {
           categoryName: category?.name,
           categoryIcon: category?.icon,
           categoryColor: category?.color,
+          lateFee: txn.lateFee,
+          alertDaysBefore: txn.alertDaysBefore,
         }
       })
       setTransactions(combined)
@@ -296,34 +312,56 @@ export default function MonthlyControl() {
     setIsAddingTransaction(true)
   }
 
-  const handleSaveTransaction = async (txn: Omit<CombinedTransaction, 'id' | 'type'>) => {
+  const handleSaveTransaction = async (txn: Omit<CombinedTransaction, 'id' | 'type'>, applyForward: boolean) => {
+    const progress = { rowSaved: false }
     try {
-      // For now, we'll create a simple merchant name based on description if category is selected
-      // TODO: In the future, create or find a proper merchant with the selected category
-      const id = await createManualTransaction({
-        year,
-        month,
-        day: txn.day,
-        description: txn.description,
-        amount: txn.amount,
-        transactionType: txn.transactionType,
-        paymentMethod: txn.paymentMethod,
-        isPaid: txn.isPaid,
-        notes: txn.notes,
-        merchantId: undefined,
-        categoryId: txn.categoryId,
-      })
+      // Row first, then set_late_fee, so propagation matches the saved description.
+      const { id, warning } = await saveWithLateFee(
+        {
+          saveRow: async () => {
+            const newId = await createManualTransaction({
+              year,
+              month,
+              day: txn.day,
+              description: txn.description,
+              amount: txn.amount,
+              transactionType: txn.transactionType,
+              paymentMethod: txn.paymentMethod,
+              isPaid: txn.isPaid,
+              notes: txn.notes,
+              merchantId: undefined,
+              categoryId: txn.categoryId,
+              lateFee: txn.lateFee,
+              alertDaysBefore: txn.alertDaysBefore,
+            })
+            progress.rowSaved = true
+            return newId
+          },
+          setLateFee: setManualTransactionLateFee,
+        },
+        null,
+        { lateFee: txn.lateFee, alertDaysBefore: txn.alertDaysBefore },
+        applyForward,
+      )
 
       const newTransaction: CombinedTransaction = {
         ...txn,
         id: `manual-${id}`,
         type: 'manual'
       }
-      setTransactions([...transactions, newTransaction])
+      setTransactions(prev => [...prev, newTransaction])
       setIsAddingTransaction(false)
+      void reloadLateFeeAlerts()
+      if (warning) alert(warning)
     } catch (error) {
       console.error('Error saving transaction:', error)
-      alert('Error al guardar la transacción')
+      if (progress.rowSaved) {
+        alert(LATE_FEE_PARTIAL_SAVE)
+        setIsAddingTransaction(false)
+        await loadMonthData()
+      } else {
+        alert('Error al guardar la transacción')
+      }
     }
   }
 
@@ -351,30 +389,62 @@ export default function MonthlyControl() {
     setEditingTransactionId(id)
   }
 
-  const handleUpdateTransaction = async (id: string, updates: Partial<CombinedTransaction>) => {
+  const handleUpdateTransaction = async (id: string, updates: Partial<CombinedTransaction>, applyForward: boolean) => {
     if (!id.startsWith('manual-')) return
 
     const numericId = parseInt(id.replace('manual-', ''))
+    const current = transactions.find(t => t.id === id)
+    const saved: LateFeeValues | null = current
+      ? { lateFee: current.lateFee, alertDaysBefore: current.alertDaysBefore }
+      : null
+    const next: LateFeeValues = {
+      lateFee: updates.lateFee ?? saved?.lateFee ?? false,
+      alertDaysBefore: updates.alertDaysBefore ?? saved?.alertDaysBefore ?? 7,
+    }
+    const progress = { rowSaved: false }
 
     try {
-      await updateManualTransaction(numericId, {
-        day: updates.day,
-        description: updates.description,
-        amount: updates.amount,
-        transactionType: updates.transactionType,
-        paymentMethod: updates.paymentMethod,
-        isPaid: updates.isPaid,
-        notes: updates.notes,
-        categoryId: updates.categoryId,
-      })
+      // Row first, then set_late_fee, so a renamed payment propagates by its new name.
+      const { warning } = await saveWithLateFee(
+        {
+          saveRow: async () => {
+            await updateManualTransaction(numericId, {
+              day: updates.day,
+              description: updates.description,
+              amount: updates.amount,
+              transactionType: updates.transactionType,
+              paymentMethod: updates.paymentMethod,
+              isPaid: updates.isPaid,
+              notes: updates.notes,
+              categoryId: updates.categoryId,
+              lateFee: next.lateFee,
+              alertDaysBefore: next.alertDaysBefore,
+            })
+            progress.rowSaved = true
+            return numericId
+          },
+          setLateFee: setManualTransactionLateFee,
+        },
+        saved,
+        next,
+        applyForward,
+      )
 
-      setTransactions(transactions.map(txn =>
-        txn.id === id ? { ...txn, ...updates } : txn
+      setTransactions(prev => prev.map(txn =>
+        txn.id === id ? { ...txn, ...updates, ...next } : txn
       ))
       setEditingTransactionId(null)
+      void reloadLateFeeAlerts()
+      if (warning) alert(warning)
     } catch (error) {
       console.error('Error updating transaction:', error)
-      alert('Error al actualizar la transacción')
+      if (progress.rowSaved) {
+        alert(LATE_FEE_PARTIAL_SAVE)
+        setEditingTransactionId(null)
+        await loadMonthData()
+      } else {
+        alert('Error al actualizar la transacción')
+      }
     }
   }
 
@@ -460,6 +530,8 @@ export default function MonthlyControl() {
           notes: txn.notes,
           merchantId: txn.merchantId,
           categoryId: txn.categoryId,
+          lateFee: txn.lateFee,
+          alertDaysBefore: txn.alertDaysBefore,
         })
         copiedCount++
       }
@@ -735,7 +807,7 @@ export default function MonthlyControl() {
                       key={txn.id}
                       transaction={txn}
                       categories={categories}
-                      onSave={(updates) => handleUpdateTransaction(txn.id, updates)}
+                      onSave={(updates, applyForward) => handleUpdateTransaction(txn.id, updates, applyForward)}
                       onCancel={() => setEditingTransactionId(null)}
                     />
                   )
@@ -744,7 +816,19 @@ export default function MonthlyControl() {
                 return (
                   <tr key={txn.id} className={`${txn.type} ${!txn.isPaid ? 'pending' : ''}`}>
                     <td>{txn.day || '-'}</td>
-                    <td className="description">{txn.description}</td>
+                    <td className="description">
+                      {txn.description}
+                      {txn.lateFee && (
+                        <span
+                          className="late-fee-icon"
+                          title={`Genera recargo · avisa ${txn.alertDaysBefore} días antes`}
+                          aria-label={`Genera recargo · avisa ${txn.alertDaysBefore} días antes`}
+                          role="img"
+                        >
+                          ⏰
+                        </span>
+                      )}
+                    </td>
                     <td>
                       {categoryName ? (
                         <span style={{
@@ -906,7 +990,7 @@ function IncomeEditForm({ income, onSave, onCancel }: IncomeEditFormProps) {
 // Transaction Form Component (for adding new transactions)
 interface TransactionFormProps {
   categories: Category[]
-  onSave: (transaction: Omit<CombinedTransaction, 'id' | 'type'>) => void
+  onSave: (transaction: Omit<CombinedTransaction, 'id' | 'type'>, applyForward: boolean) => void
   onCancel: () => void
 }
 
@@ -919,10 +1003,13 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
   const [categoryId, setCategoryId] = useState<number | undefined>(undefined)
   const [isPaid, setIsPaid] = useState(false)
   const [notes, setNotes] = useState('')
+  const [lateFeeForm, setLateFeeForm] = useState(() => initialLateFeeForm(null))
+  const lateFeeError = lateFeeFormError(lateFeeForm, day)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!description || !amount) return
+    if (lateFeeError) return
 
     // Get category info for the selected category
     const selectedCategory = categoryId ? categories.find(c => c.id === categoryId) : undefined
@@ -939,7 +1026,8 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
       categoryColor: selectedCategory?.color,
       isPaid,
       notes: notes || undefined,
-    })
+      ...lateFeeFormValues(lateFeeForm, null),
+    }, lateFeeForm.applyForward)
 
     // Reset form
     setDay('')
@@ -950,6 +1038,7 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
     setCategoryId(undefined)
     setIsPaid(false)
     setNotes('')
+    setLateFeeForm(initialLateFeeForm(null))
   }
 
   return (
@@ -1044,6 +1133,10 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
             <span>{isPaid ? 'Pagado' : 'Pendiente'}</span>
           </label>
         </div>
+        <div>
+          <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>Recargo por mora</label>
+          <LateFeeFields day={day} saved={null} state={lateFeeForm} onChange={setLateFeeForm} />
+        </div>
       </div>
       <div style={{ marginTop: '1rem' }}>
         <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>Notas</label>
@@ -1056,7 +1149,7 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
         />
       </div>
       <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-        <button type="submit" className="save-btn" style={{ padding: '0.5rem 1rem' }}>
+        <button type="submit" className="save-btn" style={{ padding: '0.5rem 1rem' }} disabled={lateFeeError !== null}>
           Guardar Transacción
         </button>
         <button type="button" onClick={onCancel} className="cancel-btn" style={{ padding: '0.5rem 1rem' }}>
@@ -1071,7 +1164,7 @@ function TransactionForm({ categories, onSave, onCancel }: TransactionFormProps)
 interface TransactionEditRowProps {
   transaction: CombinedTransaction
   categories: Category[]
-  onSave: (updates: Partial<CombinedTransaction>) => void
+  onSave: (updates: Partial<CombinedTransaction>, applyForward: boolean) => void
   onCancel: () => void
 }
 
@@ -1084,9 +1177,16 @@ function TransactionEditRow({ transaction, categories, onSave, onCancel }: Trans
   const [categoryId, setCategoryId] = useState<number | undefined>(transaction.categoryId)
   const [isPaid, setIsPaid] = useState(transaction.isPaid)
   const [notes, setNotes] = useState(transaction.notes || '')
+  const [savedLateFee] = useState<LateFeeValues>(() => ({
+    lateFee: transaction.lateFee,
+    alertDaysBefore: transaction.alertDaysBefore,
+  }))
+  const [lateFeeForm, setLateFeeForm] = useState(() => initialLateFeeForm(savedLateFee))
+  const lateFeeError = lateFeeFormError(lateFeeForm, day)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (lateFeeError) return
 
     // Get category info for the selected category
     const selectedCategory = categoryId ? categories.find(c => c.id === categoryId) : undefined
@@ -1103,7 +1203,8 @@ function TransactionEditRow({ transaction, categories, onSave, onCancel }: Trans
       categoryColor: selectedCategory?.color,
       isPaid,
       notes: notes || undefined,
-    })
+      ...lateFeeFormValues(lateFeeForm, savedLateFee),
+    }, lateFeeForm.applyForward)
   }
 
   return (
@@ -1126,6 +1227,7 @@ function TransactionEditRow({ transaction, categories, onSave, onCancel }: Trans
           required
           style={{ width: '100%' }}
         />
+        <LateFeeFields compact day={day} saved={savedLateFee} state={lateFeeForm} onChange={setLateFeeForm} />
       </td>
       <td>
         <select
@@ -1192,6 +1294,7 @@ function TransactionEditRow({ transaction, categories, onSave, onCancel }: Trans
             className="save-btn"
             title="Guardar"
             type="button"
+            disabled={lateFeeError !== null}
           >
             ✓
           </button>

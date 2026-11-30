@@ -69,3 +69,44 @@ export async function saveWithLateFee(
   });
   return { id, warning: next.lateFee ? missingDayWarning(result.forwardMissingDay) : null };
 }
+
+export const LATE_FEE_DAYS_RANGE = 'Avisar días antes debe ser de 1 a 31';
+
+/** What the "Genera recargo" fields hold while the owner edits them. */
+export interface LateFeeFormState {
+  lateFee: boolean;
+  /** Raw text of "Avisar días antes", so it can be empty while typing. */
+  daysText: string;
+  /** "Aplicar a meses siguientes". */
+  applyForward: boolean;
+}
+
+export function initialLateFeeForm(saved: LateFeeValues | null): LateFeeFormState {
+  const values = saved ?? { lateFee: false, alertDaysBefore: DEFAULT_ALERT_DAYS };
+  return {
+    lateFee: values.lateFee,
+    daysText: String(values.alertDaysBefore),
+    applyForward: applyForwardDefault(values),
+  };
+}
+
+/** Flips the flag and resets "Aplicar a meses siguientes" to its default. */
+export function toggleLateFee(state: LateFeeFormState, lateFee: boolean): LateFeeFormState {
+  return { ...state, lateFee, applyForward: applyForwardDefault({ lateFee, alertDaysBefore: DEFAULT_ALERT_DAYS }) };
+}
+
+/** Values to save; invalid days text keeps the saved days (or 7). */
+export function lateFeeFormValues(state: LateFeeFormState, saved: LateFeeValues | null): LateFeeValues {
+  return {
+    lateFee: state.lateFee,
+    alertDaysBefore: parseAlertDays(state.daysText) ?? saved?.alertDaysBefore ?? DEFAULT_ALERT_DAYS,
+  };
+}
+
+/** Why the form cannot save the flag yet, or null. `day` is the payment day field text. */
+export function lateFeeFormError(state: LateFeeFormState, day: string): string | null {
+  if (!state.lateFee) return null;
+  if (parseAlertDays(day) === null) return LATE_FEE_NEEDS_DAY;
+  if (parseAlertDays(state.daysText) === null) return LATE_FEE_DAYS_RANGE;
+  return null;
+}
