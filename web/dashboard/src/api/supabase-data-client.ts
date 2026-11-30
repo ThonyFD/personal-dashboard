@@ -305,6 +305,25 @@ export const resolveAlert = (id: number) => _resolveAlert(supabase, id);
 
 export const fetchIsOwner = () => _fetchIsOwner(supabase);
 
+/**
+ * Starts daily-email-sync.yml through the trigger-sync Edge Function, which
+ * holds the GitHub token server-side and only lets the owner through.
+ */
+export async function triggerEmailSync(lookbackDays?: number): Promise<void> {
+  const { error } = await supabase.functions.invoke('trigger-sync', {
+    body: lookbackDays ? { lookbackDays } : {},
+  });
+  if (!error) return;
+
+  // FunctionsHttpError carries the function's response; show its message.
+  const response = (error as { context?: unknown }).context;
+  if (response instanceof Response) {
+    const payload = await response.json().catch(() => null);
+    if (payload?.error) throw new Error(payload.error);
+  }
+  throw error;
+}
+
 // ─── Azton Habits & Mood ─────────────────────────────────────────────────────
 
 export {
