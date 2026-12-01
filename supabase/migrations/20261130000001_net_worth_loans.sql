@@ -425,6 +425,7 @@ GRANT EXECUTE ON FUNCTION public.loan_theoretical_balance(text, numeric, numeric
 --     (B - FV) / A when r = 0, n - k for flat. Null when A <= B r: the payment does not
 --     cover the interest and the loan never ends.
 --   remaining interest: A n_rest + FV - B (flat: P r (n - k)); remaining fees: F x installments left.
+--   A balance of 0 means paid off, even before the term ends: nothing left, no next payment, no end date.
 --   effective monthly cost: (B r + F) / B (flat: (P r + F) / B); null when B is 0.
 -- Status, first match wins: no_snapshot, no_terms, never_ends, revolving, above_schedule
 -- (DEVIATION_USD = 100 or DEVIATION_PCT = 2 above the schedule), ahead (same, below), on_track.
@@ -524,6 +525,7 @@ AS $$
       public.loan_theoretical_balance(w.basis, w.p, w.rate, w.n, w.a, w.k) AS theo,
       CASE
         WHEN w.bal IS NULL THEN NULL
+        WHEN w.bal = 0 THEN 0
         WHEN w.basis = 'flat' THEN (w.n - w.k)::numeric
         WHEN w.basis IN ('nominal', 'revolving_monthly') AND w.pay IS NOT NULL THEN
           CASE
@@ -539,6 +541,7 @@ AS $$
       c.*,
       ceil(round(c.n_rest, 2))::int AS left_n,
       CASE
+        WHEN c.bal = 0 THEN NULL
         WHEN c.basis IN ('nominal', 'flat') THEN
           (SELECT min(d) FROM (
              SELECT public.loan_due_date(c.first_due, c.pday, i) AS d FROM generate_series(1, c.n) AS i
@@ -604,6 +607,7 @@ AS $$
     f.next_due,
     CASE
       WHEN f.n_rest IS NULL THEN NULL
+      WHEN f.bal = 0 THEN 0
       WHEN f.basis = 'flat' THEN round(f.p * f.r * (f.n - f.k), 2)
       ELSE round(f.a * f.n_rest + f.fv - f.bal, 2)
     END,

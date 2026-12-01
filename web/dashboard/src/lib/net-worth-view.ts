@@ -4,6 +4,7 @@ export type BadgeTone = 'ok' | 'warn' | 'bad' | 'muted'
 
 /** Short Spanish label and tone for a loan's status, as shown on its card. */
 export function loanBadge(s: LoanStatus): { label: string; tone: BadgeTone } {
+  if (s.balance === 0) return { label: 'Pagado', tone: 'ok' }
   switch (s.status) {
     case 'on_track':
       return { label: 'En curva', tone: 'ok' }
@@ -48,6 +49,10 @@ export function splitLoans(rows: LoanStatus[]): { debts: LoanStatus[]; noCost: L
   }
 }
 
+function hasData(m: NetWorthMonth): boolean {
+  return m.totalAssets !== 0 || m.debtTotal !== 0 || m.nonDebtLiabilities !== 0 || m.missingItems !== 0
+}
+
 /**
  * Values for the two Overview cards: liquid net worth and total debt of the last month,
  * with the change against the month before. null when nothing has been loaded yet.
@@ -57,10 +62,12 @@ export function overviewNetWorth(
 ): { liquid: { value: number; change: number | null }; debt: { value: number; change: number | null } } | null {
   if (!months || months.length === 0) return null
   const current = months[months.length - 1]
-  const hasData =
-    current.totalAssets !== 0 || current.debtTotal !== 0 || current.nonDebtLiabilities !== 0 || current.missingItems !== 0
-  if (!hasData) return null
-  const previous = months.length > 1 ? months[months.length - 2] : null
+  if (!hasData(current)) return null
+  // A month where some items had no balance yet is not comparable: the first balance of an
+  // item would show up as a change worth its whole value (rollout day, a newly loaded item).
+  const candidate = months.length > 1 ? months[months.length - 2] : null
+  const previous =
+    candidate && hasData(candidate) && candidate.missingItems <= current.missingItems ? candidate : null
   return {
     liquid: { value: current.netWorthLiquid, change: previous ? current.netWorthLiquid - previous.netWorthLiquid : null },
     debt: { value: current.debtTotal, change: previous ? current.debtTotal - previous.debtTotal : null },

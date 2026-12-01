@@ -28,6 +28,8 @@
 --   feb      payment day 31: due dates 01-31, 02-28, 03-31
 --   early    snapshot before the first payment
 --   closed   closed on 2099-11-30, hidden afterwards
+--   prepaid  like nom, paid off early: balance 0 after 12 of 36
+--   flatpaid flat extrafinancing paid off early: balance 0 after 6 of 24
 
 CREATE OR REPLACE FUNCTION pg_temp.zz_loan(
   p_type text, p_name text, p_basis text, p_amount numeric, p_rate numeric, p_term int,
@@ -58,7 +60,7 @@ DECLARE
   other_uid uuid := '00000000-0000-0000-0000-00000000c0de';
   nom bigint; derived bigint; mort bigint; small bigint; ahead bigint; never bigint; card bigint;
   zero bigint; flat bigint; balloon bigint; noterms bigint; nosnap bigint; school bigint;
-  paid bigint; feb bigint; early bigint; closed bigint;
+  paid bigint; feb bigint; early bigint; closed bigint; prepaid bigint; flatpaid bigint;
   r record;
   results text := '';
 BEGIN
@@ -79,6 +81,8 @@ BEGIN
   feb     := pg_temp.zz_loan('personal_loan', 'zz feb', 'nominal', 1000, 12, 12, 88.85, 31, '2099-01-31');
   early   := pg_temp.zz_loan('personal_loan', 'zz early', 'nominal', 5000, 12, 24, 235.37, 15, '2100-01-15');
   closed  := pg_temp.zz_loan('personal_loan', 'zz closed', 'nominal', 1000, 12, 12, 88.85, 15, '2099-01-15', p_closed => '2099-11-30');
+  prepaid := pg_temp.zz_loan('personal_loan', 'zz prepaid', 'nominal', 10000, 12, 36, 332.14, 15, '2099-01-15');
+  flatpaid := pg_temp.zz_loan('card_extrafinancing', 'zz flatpaid', 'flat', 6000, 10, 24, 305, 15, '2099-07-15', 5, p_parent => card);
 
   PERFORM pg_temp.zz_snap(nom, '2099-12-20', 7055.88, 12);
   PERFORM pg_temp.zz_snap(derived, '2099-12-10', 7314.88);
@@ -98,6 +102,8 @@ BEGIN
   PERFORM pg_temp.zz_snap(feb, '2099-03-01', 841.51);
   PERFORM pg_temp.zz_snap(early, '2099-12-20', 5000);
   PERFORM pg_temp.zz_snap(closed, '2099-11-01', 500, 10);
+  PERFORM pg_temp.zz_snap(prepaid, '2099-12-20', 0, 12);
+  PERFORM pg_temp.zz_snap(flatpaid, '2099-12-20', 0, 6);
 
   CREATE TEMP TABLE zz_ls ON COMMIT DROP AS SELECT * FROM public.loan_status('2099-12-20');
 
@@ -160,6 +166,13 @@ BEGIN
   results := results || format(' before_first_payment=%s', r.installments_paid = 0 AND r.theoretical_balance = 5000 AND r.status = 'on_track');
 
   results := results || format(' closed_hidden=%s', NOT EXISTS (SELECT 1 FROM zz_ls WHERE item_id = closed));
+
+  SELECT * INTO r FROM zz_ls WHERE item_id = prepaid;
+  results := results || format(' prepaid_done=%s', r.balance = 0 AND r.remaining_installments = 0 AND r.remaining_interest = 0
+    AND r.remaining_fees = 0 AND r.estimated_end_date IS NULL AND r.next_payment_date IS NULL AND r.effective_monthly_pct IS NULL);
+  SELECT * INTO r FROM zz_ls WHERE item_id = flatpaid;
+  results := results || format(' flat_prepaid_done=%s', r.balance = 0 AND r.remaining_installments = 0 AND r.remaining_interest = 0
+    AND r.remaining_fees = 0 AND r.estimated_end_date IS NULL AND r.next_payment_date IS NULL AND r.effective_monthly_pct IS NULL);
 
   results := results || format(' schedule_rows=%s', (SELECT count(*) FROM public.loan_schedule(nom)) = 36);
   results := results || format(' schedule_first=%s', (SELECT due_date FROM public.loan_schedule(nom) WHERE installment = 1) = '2099-01-15');

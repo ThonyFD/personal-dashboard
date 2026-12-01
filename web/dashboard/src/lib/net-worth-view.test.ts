@@ -38,6 +38,12 @@ describe('loanBadge', () => {
     expect(loanBadge(loan({ status: 'no_snapshot' }))).toEqual({ label: 'Sin saldo', tone: 'muted' })
   })
 
+  it('shows a loan with balance 0 as paid, even when it was paid early', () => {
+    expect(loanBadge(loan({ status: 'ahead', balance: 0, deviation: -7055.88 }))).toEqual({ label: 'Pagado', tone: 'ok' })
+    expect(loanBadge(loan({ status: 'on_track', balance: 0 }))).toEqual({ label: 'Pagado', tone: 'ok' })
+    expect(loanBadge(loan({ status: 'revolving', balance: 0, statementChange: -50 }))).toEqual({ label: 'Pagado', tone: 'ok' })
+  })
+
   it('compares the last two card statements', () => {
     expect(loanBadge(loan({ status: 'revolving', statementChange: 100 })))
       .toEqual({ label: 'Subió $100.00 desde el corte anterior', tone: 'warn' })
@@ -96,6 +102,25 @@ describe('overviewNetWorth', () => {
       liquid: { value: 700, change: 420 },
       debt: { value: 136500, change: -1100 },
     })
+  })
+
+  it('has no change when the previous month was not loaded yet', () => {
+    const months = [
+      month({ monthStart: '2026-10-01', missingItems: 5 }),
+      month({ monthStart: '2026-11-01', netWorthLiquid: 700, debtTotal: 136500, totalAssets: 190200 }),
+    ]
+    expect(overviewNetWorth(months)).toEqual({
+      liquid: { value: 700, change: null },
+      debt: { value: 136500, change: null },
+    })
+  })
+
+  it('has no change when the previous month had fewer items with a balance', () => {
+    const months = [
+      month({ monthStart: '2026-10-01', netWorthLiquid: 280, debtTotal: 4000, totalAssets: 500, missingItems: 2 }),
+      month({ monthStart: '2026-11-01', netWorthLiquid: 700, debtTotal: 136500, totalAssets: 190200, missingItems: 0 }),
+    ]
+    expect(overviewNetWorth(months)?.debt.change).toBeNull()
   })
 
   it('has no change with a single month', () => {
