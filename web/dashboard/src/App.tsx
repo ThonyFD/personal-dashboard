@@ -16,6 +16,7 @@ import CashFlow from './pages/CashFlow'
 import MonthlyControl from './pages/MonthlyControl'
 import Reports from './pages/Reports'
 import Budgets from './pages/Budgets'
+import Loans from './pages/Loans'
 import Goals from './pages/Goals'
 import Recurring from './pages/Recurring'
 import Exports from './pages/Exports'
@@ -40,6 +41,7 @@ const financeLinks = [
   { to: '/finance/recurring', icon: '🔄', label: 'Recurring' },
   { to: '/finance/goals', icon: '🏆', label: 'Goals' },
   { to: '/finance/budgets', icon: '🎯', label: 'Budgets' },
+  { to: '/finance/loans', icon: '🏦', label: 'Préstamos' },
   { to: '/finance/reports', icon: '📋', label: 'Reports' },
   { to: '/finance/exports', icon: '📤', label: 'Exports' },
   { to: '/finance/charts', icon: '📈', label: 'Charts' },
@@ -242,6 +244,11 @@ function AppContent() {
               <OwnerRoute><Budgets /></OwnerRoute>
             </ProtectedRoute>
           } />
+          <Route path="/finance/loans" element={
+            <ProtectedRoute>
+              <OwnerRoute><Loans /></OwnerRoute>
+            </ProtectedRoute>
+          } />
           <Route path="/finance/reports" element={
             <ProtectedRoute>
               <OwnerRoute><Reports /></OwnerRoute>
@@ -299,6 +306,7 @@ function AppContent() {
           <Route path="/recurring" element={<Navigate to="/finance/recurring" replace />} />
           <Route path="/goals" element={<Navigate to="/finance/goals" replace />} />
           <Route path="/budgets" element={<Navigate to="/finance/budgets" replace />} />
+          <Route path="/loans" element={<Navigate to="/finance/loans" replace />} />
           <Route path="/reports" element={<Navigate to="/finance/reports" replace />} />
           <Route path="/exports" element={<Navigate to="/finance/exports" replace />} />
           <Route path="/charts" element={<Navigate to="/finance/charts" replace />} />
