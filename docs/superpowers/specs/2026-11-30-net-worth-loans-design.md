@@ -1,6 +1,6 @@
 # Patrimonio y préstamos: diseño
 
-Fecha: 2026-11-30. Estado: enfoque aprobado (tablas genéricas + cálculos en SQL), diseño pendiente de revisión del dueño.
+Fecha: 2026-11-30. Estado: diseño aprobado por el dueño el 2026-11-30.
 
 ## Intención
 
