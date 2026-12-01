@@ -172,4 +172,175 @@ END $$;
 
 REVOKE ALL ON SEQUENCE public.balance_items_id_seq, public.balance_snapshots_id_seq FROM anon;
 
+-- 5. balance_latest(): last known balance of every item at a date -------------
+-- An item counts at p_as_of when is_active and p_as_of falls between opened_on
+-- (inclusive) and closed_on (exclusive). Its balance is the newest snapshot on or
+-- before p_as_of; on the same day the source priority decides:
+-- statement > online_banking > app_screenshot > calculated > estimate.
+-- Items without a snapshot come back with null balance ("sin saldo").
+-- STALE_DAYS = 35: an item with an older balance is flagged for an update.
+-- SECURITY INVOKER: the web goes through RLS (owner only), service jobs use the service role.
+
+CREATE OR REPLACE FUNCTION public.balance_latest(
+  p_as_of date DEFAULT (now() AT TIME ZONE 'America/Panama')::date
+)
+RETURNS TABLE (
+  item_id bigint,
+  kind text,
+  type text,
+  name text,
+  institution text,
+  last4 text,
+  parent_item_id bigint,
+  secured_by_item_id bigint,
+  liquidity text,
+  counts_as_debt boolean,
+  owner_scope text,
+  sort_order int,
+  as_of date,
+  balance numeric,
+  source text,
+  installments_paid int,
+  installments_total int,
+  days_since_update int,
+  is_estimate boolean,
+  is_stale boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT
+    i.id,
+    i.kind,
+    i.type,
+    i.name,
+    i.institution,
+    i.last4,
+    i.parent_item_id,
+    i.secured_by_item_id,
+    i.liquidity,
+    i.counts_as_debt,
+    i.owner_scope,
+    i.sort_order,
+    s.as_of,
+    s.balance,
+    s.source,
+    s.installments_paid,
+    s.installments_total,
+    (p_as_of - s.as_of)::int,
+    s.source = 'estimate',
+    (p_as_of - s.as_of) > 35  -- STALE_DAYS
+  FROM balance_items i
+  LEFT JOIN LATERAL (
+    SELECT bs.as_of, bs.balance, bs.source, bs.installments_paid, bs.installments_total
+    FROM balance_snapshots bs
+    WHERE bs.item_id = i.id
+      AND bs.as_of <= p_as_of
+    ORDER BY
+      bs.as_of DESC,
+      array_position(ARRAY['statement', 'online_banking', 'app_screenshot', 'calculated', 'estimate'], bs.source)
+    LIMIT 1
+  ) s ON true
+  WHERE i.is_active
+    AND (i.opened_on IS NULL OR i.opened_on <= p_as_of)
+    AND (i.closed_on IS NULL OR i.closed_on > p_as_of)
+  ORDER BY i.kind, i.sort_order, i.name;
+$$;
+
+COMMENT ON FUNCTION public.balance_latest(date) IS 'Newest balance of every item counting at p_as_of, with its age. Base of the net worth table and of net_worth_by_month().';
+
+REVOKE ALL ON FUNCTION public.balance_latest(date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.balance_latest(date) TO authenticated, service_role;
+
+-- 6. net_worth_by_month(): assets, debts and both net worth figures per month --
+-- One row per month from p_from to p_to. The cutoff is the month's last day, or
+-- p_to when it comes first. Each item uses its newest balance on or before the cutoff.
+--   total net worth  = every asset - every debt (counts_as_debt)
+--   liquid net worth = liquid assets - debt without an asset behind it (secured_by_item_id null)
+-- Liabilities with counts_as_debt = false stay out of both and appear in non_debt_liabilities.
+-- STALE_MONTH_DAYS = 45: stale_items counts balances older than that at the cutoff.
+-- A month with no visible items still returns one row of zeros.
+
+CREATE OR REPLACE FUNCTION public.net_worth_by_month(
+  p_from date,
+  p_to date DEFAULT (now() AT TIME ZONE 'America/Panama')::date
+)
+RETURNS TABLE (
+  month_start date,
+  cutoff date,
+  liquid_assets numeric,
+  retirement_assets numeric,
+  illiquid_assets numeric,
+  total_assets numeric,
+  debt_total numeric,
+  secured_debt numeric,
+  unsecured_debt numeric,
+  non_debt_liabilities numeric,
+  net_worth_total numeric,
+  net_worth_liquid numeric,
+  has_estimates boolean,
+  stale_items int,
+  missing_items int
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  WITH months AS (
+    SELECT
+      m::date AS m_start,
+      least((m + interval '1 month' - interval '1 day')::date, p_to) AS m_cutoff
+    FROM generate_series(
+      date_trunc('month', p_from::timestamp),
+      date_trunc('month', p_to::timestamp),
+      interval '1 month'
+    ) AS m
+  ),
+  sums AS (
+    SELECT
+      mo.m_start,
+      mo.m_cutoff,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'liquid'), 0) AS liquid,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'retirement'), 0) AS retirement,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'illiquid'), 0) AS illiquid,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND bl.counts_as_debt
+        AND bl.secured_by_item_id IS NOT NULL), 0) AS secured,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND bl.counts_as_debt
+        AND bl.secured_by_item_id IS NULL), 0) AS unsecured,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND NOT bl.counts_as_debt), 0) AS non_debt,
+      coalesce(bool_or(bl.is_estimate), false) AS estimates,
+      count(*) FILTER (WHERE bl.balance IS NOT NULL AND bl.days_since_update > 45)::int AS stale,  -- STALE_MONTH_DAYS
+      count(*) FILTER (WHERE bl.item_id IS NOT NULL AND bl.balance IS NULL)::int AS missing
+    FROM months mo
+    LEFT JOIN LATERAL public.balance_latest(mo.m_cutoff) bl ON true
+    GROUP BY mo.m_start, mo.m_cutoff
+  )
+  SELECT
+    s.m_start,
+    s.m_cutoff,
+    s.liquid,
+    s.retirement,
+    s.illiquid,
+    s.liquid + s.retirement + s.illiquid,
+    s.secured + s.unsecured,
+    s.secured,
+    s.unsecured,
+    s.non_debt,
+    s.liquid + s.retirement + s.illiquid - s.secured - s.unsecured,
+    s.liquid - s.unsecured,
+    s.estimates,
+    s.stale,
+    s.missing
+  FROM sums s
+  ORDER BY s.m_start;
+$$;
+
+COMMENT ON FUNCTION public.net_worth_by_month(date, date) IS 'Monthly assets, debts, total and liquid net worth, with stale and missing item counts. Source of the Patrimonio chart and the Overview cards.';
+
+REVOKE ALL ON FUNCTION public.net_worth_by_month(date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.net_worth_by_month(date, date) TO authenticated, service_role;
+
 COMMIT;
