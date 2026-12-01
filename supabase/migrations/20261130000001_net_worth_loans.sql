@@ -343,4 +343,329 @@ COMMENT ON FUNCTION public.net_worth_by_month(date, date) IS 'Monthly assets, de
 REVOKE ALL ON FUNCTION public.net_worth_by_month(date, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.net_worth_by_month(date, date) TO authenticated, service_role;
 
+-- 7. Loan helpers -------------------------------------------------------------
+-- Payment days 29 to 31 fall on the month's last day in shorter months.
+
+CREATE OR REPLACE FUNCTION public.loan_day_in_month(p_month date, p_day int)
+RETURNS date
+LANGUAGE sql
+IMMUTABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT (
+    m + make_interval(days => least(p_day, extract(day FROM m + interval '1 month' - interval '1 day')::int) - 1)
+  )::date
+  FROM (SELECT date_trunc('month', p_month::timestamp) AS m) x;
+$$;
+
+COMMENT ON FUNCTION public.loan_day_in_month(date, int) IS 'Day p_day of the month of p_month, clamped to that month''s last day.';
+
+CREATE OR REPLACE FUNCTION public.loan_due_date(p_first date, p_day int, p_index int)
+RETURNS date
+LANGUAGE sql
+IMMUTABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN p_index = 1 THEN p_first
+    ELSE public.loan_day_in_month(
+      (date_trunc('month', p_first::timestamp) + make_interval(months => p_index - 1))::date,
+      p_day
+    )
+  END;
+$$;
+
+COMMENT ON FUNCTION public.loan_due_date(date, int, int) IS 'Due date of installment p_index (1-based): the first one is p_first, the rest fall on p_day of each following month.';
+
+-- Balance after k installments, k clamped to [0, p_term], rounded to cents, never below 0.
+--   nominal: P(1+r)^k - A((1+r)^k - 1)/r, or P - A k when r = 0 (a balloon loan ends at its balloon by itself)
+--   flat:    P(1 - k/n), principal paid in equal parts
+--   other:   null (revolving cards have no schedule)
+CREATE OR REPLACE FUNCTION public.loan_theoretical_balance(
+  p_basis text,
+  p_amount numeric,
+  p_annual_rate numeric,
+  p_term int,
+  p_payment_pi numeric,
+  p_k int
+)
+RETURNS numeric
+LANGUAGE sql
+IMMUTABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN p_basis = 'nominal' AND x.r = 0 THEN round(greatest(p_amount - p_payment_pi * x.k, 0), 2)
+    WHEN p_basis = 'nominal' THEN round(greatest(
+      p_amount * power(1 + x.r, x.k) - p_payment_pi * (power(1 + x.r, x.k) - 1) / x.r, 0), 2)
+    WHEN p_basis = 'flat' THEN round(greatest(p_amount * (1 - x.k::numeric / p_term), 0), 2)
+  END
+  FROM (SELECT p_annual_rate / 1200 AS r, least(greatest(coalesce(p_k, 0), 0), p_term) AS k) x;
+$$;
+
+COMMENT ON FUNCTION public.loan_theoretical_balance(text, numeric, numeric, int, numeric, int) IS 'Scheduled principal after k installments for nominal and flat loans; shared by loan_status() and loan_schedule().';
+
+REVOKE ALL ON FUNCTION public.loan_day_in_month(date, int) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.loan_due_date(date, int, int) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.loan_theoretical_balance(text, numeric, numeric, int, numeric, int) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loan_day_in_month(date, int) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.loan_due_date(date, int, int) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.loan_theoretical_balance(text, numeric, numeric, int, numeric, int) TO authenticated, service_role;
+
+-- 8. loan_status(): every liability against its payment plan ----------------
+-- With r = annual_rate / 1200, A = payment_amount - fixed_monthly_fees, F = fees,
+-- FV = balloon_amount, B = newest balance on or before p_as_of:
+--   k (installments paid): the snapshot's installments_paid, else the due dates up to
+--     the snapshot date; clamped to [0, term_months].
+--   installments left: ceil(round(n_rest, 2)), so a payment rounded to cents does not
+--     add a phantom installment. n_rest = ln((A - FV r) / (A - B r)) / ln(1 + r),
+--     (B - FV) / A when r = 0, n - k for flat. Null when A <= B r: the payment does not
+--     cover the interest and the loan never ends.
+--   remaining interest: A n_rest + FV - B (flat: P r (n - k)); remaining fees: F x installments left.
+--   effective monthly cost: (B r + F) / B (flat: (P r + F) / B); null when B is 0.
+-- Status, first match wins: no_snapshot, no_terms, never_ends, revolving, above_schedule
+-- (DEVIATION_USD = 100 or DEVIATION_PCT = 2 above the schedule), ahead (same, below), on_track.
+-- Liabilities with counts_as_debt = false are included; the web shows them apart.
+
+CREATE OR REPLACE FUNCTION public.loan_status(
+  p_as_of date DEFAULT (now() AT TIME ZONE 'America/Panama')::date
+)
+RETURNS TABLE (
+  item_id bigint,
+  name text,
+  type text,
+  institution text,
+  last4 text,
+  counts_as_debt boolean,
+  parent_item_id bigint,
+  secured_by_item_id bigint,
+  sort_order int,
+  as_of date,
+  balance numeric,
+  source text,
+  rate_basis text,
+  annual_rate numeric,
+  original_amount numeric,
+  term_months int,
+  payment_amount numeric,
+  fixed_monthly_fees numeric,
+  payment_day int,
+  verified_on date,
+  installments_paid int,
+  theoretical_balance numeric,
+  deviation numeric,
+  deviation_pct numeric,
+  remaining_installments int,
+  estimated_end_date date,
+  next_payment_date date,
+  remaining_interest numeric,
+  remaining_fees numeric,
+  effective_monthly_pct numeric,
+  last_statement_balance numeric,
+  prev_statement_balance numeric,
+  statement_change numeric,
+  status text
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  WITH base AS (
+    SELECT
+      bl.item_id AS id,
+      bl.name AS item_name,
+      bl.type AS item_type,
+      bl.institution AS inst,
+      bl.last4 AS l4,
+      bl.counts_as_debt AS is_debt,
+      bl.parent_item_id AS parent_id,
+      bl.secured_by_item_id AS secured_id,
+      bl.sort_order AS ord,
+      bl.as_of AS snap_date,
+      bl.balance AS bal,
+      bl.source AS src,
+      bl.installments_paid AS snap_paid,
+      t.item_id IS NOT NULL AS has_terms,
+      t.rate_basis AS basis,
+      t.annual_rate AS rate,
+      t.original_amount AS p,
+      t.term_months AS n,
+      t.payment_amount AS pay,
+      t.fixed_monthly_fees AS fees,
+      t.payment_day AS pday,
+      t.first_payment_on AS first_due,
+      t.verified_on AS verified,
+      coalesce(t.balloon_amount, 0) AS fv,
+      t.annual_rate / 1200 AS r,
+      t.payment_amount - t.fixed_monthly_fees AS a
+    FROM public.balance_latest(p_as_of) bl
+    LEFT JOIN loan_terms t ON t.item_id = bl.item_id
+    WHERE bl.kind = 'liability'
+  ),
+  with_k AS (
+    SELECT
+      b.*,
+      CASE WHEN b.basis IN ('nominal', 'flat') AND b.bal IS NOT NULL THEN
+        least(greatest(coalesce(
+          b.snap_paid,
+          (SELECT count(*)::int FROM generate_series(1, b.n) AS i
+           WHERE public.loan_due_date(b.first_due, b.pday, i) <= b.snap_date)
+        ), 0), b.n)
+      END AS k
+    FROM base b
+  ),
+  calc AS (
+    SELECT
+      w.*,
+      public.loan_theoretical_balance(w.basis, w.p, w.rate, w.n, w.a, w.k) AS theo,
+      CASE
+        WHEN w.bal IS NULL THEN NULL
+        WHEN w.basis = 'flat' THEN (w.n - w.k)::numeric
+        WHEN w.basis IN ('nominal', 'revolving_monthly') AND w.pay IS NOT NULL THEN
+          CASE
+            WHEN w.r = 0 THEN greatest((w.bal - w.fv) / w.a, 0)
+            WHEN w.a <= w.bal * w.r OR w.a <= w.fv * w.r THEN NULL
+            ELSE greatest(ln((w.a - w.fv * w.r) / (w.a - w.bal * w.r)) / ln(1 + w.r), 0)
+          END
+      END AS n_rest
+    FROM with_k w
+  ),
+  dates AS (
+    SELECT
+      c.*,
+      ceil(round(c.n_rest, 2))::int AS left_n,
+      CASE
+        WHEN c.basis IN ('nominal', 'flat') THEN
+          (SELECT min(d) FROM (
+             SELECT public.loan_due_date(c.first_due, c.pday, i) AS d FROM generate_series(1, c.n) AS i
+           ) due WHERE due.d >= p_as_of)
+        WHEN c.basis = 'revolving_monthly' AND c.pday IS NOT NULL THEN
+          (SELECT min(d) FROM (VALUES
+             (public.loan_day_in_month(p_as_of, c.pday)),
+             (public.loan_day_in_month((p_as_of + interval '1 month')::date, c.pday))
+           ) due(d) WHERE due.d >= p_as_of)
+      END AS next_due,
+      CASE WHEN c.bal IS NOT NULL AND c.pday IS NOT NULL THEN
+        greatest(
+          (SELECT min(d) FROM (VALUES
+             (public.loan_day_in_month(c.snap_date, c.pday)),
+             (public.loan_day_in_month((c.snap_date + interval '1 month')::date, c.pday))
+           ) due(d) WHERE due.d > c.snap_date),
+          c.first_due
+        )
+      END AS due_after_snap,
+      (SELECT array_agg(st.balance ORDER BY st.as_of DESC) FROM (
+         SELECT bs.balance, bs.as_of FROM balance_snapshots bs
+         WHERE bs.item_id = c.id AND bs.source = 'statement' AND bs.as_of <= p_as_of
+         ORDER BY bs.as_of DESC LIMIT 2
+       ) st) AS stmts
+    FROM calc c
+  ),
+  final AS (
+    SELECT
+      d.*,
+      round(d.bal - d.theo, 2) AS dev,
+      round((d.bal - d.theo) / nullif(d.theo, 0) * 100, 2) AS dev_pct
+    FROM dates d
+  )
+  SELECT
+    f.id,
+    f.item_name,
+    f.item_type,
+    f.inst,
+    f.l4,
+    f.is_debt,
+    f.parent_id,
+    f.secured_id,
+    f.ord,
+    f.snap_date,
+    f.bal,
+    f.src,
+    f.basis,
+    f.rate,
+    f.p,
+    f.n,
+    f.pay,
+    f.fees,
+    f.pday,
+    f.verified,
+    f.k,
+    f.theo,
+    f.dev,
+    f.dev_pct,
+    f.left_n,
+    CASE WHEN f.left_n > 0 AND f.due_after_snap IS NOT NULL THEN
+      public.loan_day_in_month((f.due_after_snap + make_interval(months => f.left_n - 1))::date, f.pday)
+    END,
+    f.next_due,
+    CASE
+      WHEN f.n_rest IS NULL THEN NULL
+      WHEN f.basis = 'flat' THEN round(f.p * f.r * (f.n - f.k), 2)
+      ELSE round(f.a * f.n_rest + f.fv - f.bal, 2)
+    END,
+    round(f.fees * f.left_n, 2),
+    CASE
+      WHEN NOT f.has_terms OR f.bal IS NULL OR f.bal = 0 THEN NULL
+      WHEN f.basis = 'flat' THEN round((f.p * f.r + f.fees) / f.bal * 100, 4)
+      ELSE round((f.bal * f.r + f.fees) / f.bal * 100, 4)
+    END,
+    f.stmts[1],
+    f.stmts[2],
+    f.stmts[1] - f.stmts[2],
+    CASE
+      WHEN f.bal IS NULL THEN 'no_snapshot'
+      WHEN NOT f.has_terms THEN 'no_terms'
+      WHEN f.r > 0 AND f.pay IS NOT NULL AND f.a <= f.bal * f.r THEN 'never_ends'
+      WHEN f.basis = 'revolving_monthly' THEN 'revolving'
+      WHEN f.dev > 100 OR f.dev_pct > 2 THEN 'above_schedule'  -- DEVIATION_USD, DEVIATION_PCT
+      WHEN f.dev < -100 OR f.dev_pct < -2 THEN 'ahead'
+      ELSE 'on_track'
+    END
+  FROM final f
+  ORDER BY f.is_debt DESC, f.ord, f.item_name;
+$$;
+
+COMMENT ON FUNCTION public.loan_status(date) IS 'Every liability at p_as_of: balance against its schedule, installments and interest left, effective monthly cost, card statements and a status. Source of the Préstamos page.';
+
+REVOKE ALL ON FUNCTION public.loan_status(date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loan_status(date) TO authenticated, service_role;
+
+-- 9. loan_schedule(): the full theoretical table of one loan ------------------
+-- One row per installment for nominal and flat loans, none for anything else.
+-- Reads loan_terms, so RLS applies: other accounts get no rows.
+
+CREATE OR REPLACE FUNCTION public.loan_schedule(p_item_id bigint)
+RETURNS TABLE (
+  installment int,
+  due_date date,
+  theoretical_balance numeric
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT
+    i,
+    public.loan_due_date(t.first_payment_on, t.payment_day, i),
+    public.loan_theoretical_balance(
+      t.rate_basis, t.original_amount, t.annual_rate, t.term_months,
+      t.payment_amount - t.fixed_monthly_fees, i
+    )
+  FROM loan_terms t
+  CROSS JOIN LATERAL generate_series(1, t.term_months) AS i
+  WHERE t.item_id = p_item_id
+    AND t.rate_basis IN ('nominal', 'flat')
+  ORDER BY i;
+$$;
+
+COMMENT ON FUNCTION public.loan_schedule(bigint) IS 'Scheduled balance after each installment of a nominal or flat loan. Draws the theoretical curve of a loan.';
+
+REVOKE ALL ON FUNCTION public.loan_schedule(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loan_schedule(bigint) TO authenticated, service_role;
+
 COMMIT;

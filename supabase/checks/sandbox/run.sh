@@ -6,7 +6,8 @@
 # Setup files (migrations, example data) are applied in order and must not fail.
 # Each check runs in its own psql session. A check passes when its output has a
 # "CHECK RESULTS:" line and no failed entry: format('%s', boolean) prints t or f,
-# so "name=f" (or "name=false") is a failure. SANDBOX_VERBOSE=1 prints the results.
+# so "name=f" (or "name=false") is a failure, and so is "name=" (a NULL comparison).
+# SANDBOX_VERBOSE=1 prints the results.
 # Needs initdb, pg_ctl and psql on PATH (Homebrew postgresql). Nothing here touches Supabase.
 set -euo pipefail
 
@@ -67,7 +68,8 @@ done
 for file in ${checks[@]+"${checks[@]}"}; do
   out="$(run_psql -f "$file" 2>&1 || true)"
   results="$(grep 'CHECK RESULTS:' <<<"$out" || true)"
-  if [[ -n "$results" ]] && ! grep -qE '=(f|false)( |$)' <<<"$results"; then
+  # A comparison with NULL prints an empty value ("name="), which is a failure too.
+  if [[ -n "$results" ]] && ! grep -qE '[a-z0-9_]=(f|false)?( |$)' <<<"$results"; then
     echo "PASS $(basename "$file") ($(grep -oE '=(t|true)( |$)' <<<"$results" | wc -l | tr -d ' ') checks)"
     if [[ -n "${SANDBOX_VERBOSE:-}" ]]; then
       echo "$results"
