@@ -140,6 +140,24 @@ export {
   panamaDate,
 } from './budget-alerts.js';
 
+export type {
+  BalanceSnapshot,
+  LoanScheduleRow,
+  LoanStatus,
+  LoanStatusCode,
+  NetWorthMonth,
+  RateBasis,
+  SnapshotSource,
+} from './net-worth.js';
+export {
+  fetchBalanceHistory,
+  fetchLoanSchedule,
+  fetchLoanStatus,
+  fetchNetWorthByMonth,
+  mapLoanStatusRow,
+  mapNetWorthMonthRow,
+} from './net-worth.js';
+
 export type { Budget, AlertTransactionRow } from './budgets.js';
 export {
   claimBudgetAlert,
