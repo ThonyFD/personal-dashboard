@@ -209,3 +209,12 @@ supabase/migrations/20260407000001_initial_restore.sql
 # SwarmForge runtime state
 .swarmforge/
 .worktrees/
+
+# Database dumps and backups hold real financial data: never commit them (the repo is public).
+backups/
+*.dump
+
+# Claude Code project settings collect allowed commands, which can carry credentials.
+# Keep them local; .claude/settings.local.json is already user-local by convention.
+.claude/settings.json
+.claude/settings.local.json
