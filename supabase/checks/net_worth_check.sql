@@ -1,7 +1,7 @@
 -- Net worth tables, balance_latest() and net_worth_by_month() check. NOT a migration.
--- Run after 20261130000001_net_worth_loans.sql: by hand in the Supabase SQL editor,
+-- Run after 20261201000001_net_worth_loans.sql: by hand in the Supabase SQL editor,
 -- with `supabase db query --linked -f supabase/checks/net_worth_check.sql`, or locally with
--- `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`.
+-- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`.
 -- Nothing to fill in.
 --
 -- Everything runs in one DO block that always ends with an exception, so every

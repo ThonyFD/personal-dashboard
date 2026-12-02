@@ -214,7 +214,7 @@ PATRIMONIO                                          nov 2026
 
 ## Fases
 
-1. Migración `20261130000001_net_worth_loans.sql` (tres tablas, trigger de validación, RLS, `balance_latest`, `net_worth_by_month`, `loan_status`, `loan_schedule`), plantilla de carga, carga inicial, consultas en `packages/supabase-queries`, página Préstamos sin simulador ni modal, y tarjetas en Overview.
+1. Migración `20261201000001_net_worth_loans.sql` (tres tablas, trigger de validación, RLS, `balance_latest`, `net_worth_by_month`, `loan_status`, `loan_schedule`), plantilla de carga, carga inicial, consultas en `packages/supabase-queries`, página Préstamos sin simulador ni modal, y tarjetas en Overview.
 2. Página Patrimonio, modal "Actualizar saldo" en las dos páginas, `balance_alert_log` y las tres alertas.
 3. Simulador, metas `debt_reduction` en Goals leyendo saldos reales, vínculo opcional de `manual_transactions` con su préstamo y, aparte, el diseño de Android y el de snapshots automáticos por correo.
 

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Net worth and loans. Every number comes from the SQL functions in
-// supabase/migrations/20261130000001_net_worth_loans.sql; this module only reads and maps.
+// supabase/migrations/20261201000001_net_worth_loans.sql; this module only reads and maps.
 
 export type SnapshotSource = 'online_banking' | 'statement' | 'app_screenshot' | 'calculated' | 'estimate';
 export type RateBasis = 'nominal' | 'flat' | 'revolving_monthly';

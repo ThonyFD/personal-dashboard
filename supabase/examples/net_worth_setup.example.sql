@@ -1,6 +1,6 @@
 -- Example setup for net worth and loans. Copy it locally, put your own values in the copy,
 -- and run the copy in the Supabase SQL editor (or through the Supabase connector) after
--- 20261130000001_net_worth_loans.sql. Never commit the filled-in copy: the repo is public.
+-- 20261201000001_net_worth_loans.sql. Never commit the filled-in copy: the repo is public.
 --
 -- Every name, number and date below is made up. Rules for the real values:
 --   - Only aliases and the last 4 digits, never full account or loan numbers.

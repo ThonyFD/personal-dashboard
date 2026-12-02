@@ -43,7 +43,7 @@
 **Files:**
 - Create: `supabase/checks/sandbox/run.sh`
 - Create: `supabase/checks/sandbox/stubs.sql`
-- Create: `supabase/migrations/20261130000001_net_worth_loans.sql`
+- Create: `supabase/migrations/20261201000001_net_worth_loans.sql`
 - Create: `supabase/checks/net_worth_check.sql`
 - Modify: `docs/superpowers/specs/2026-11-30-net-worth-loans-design.md` (status line only: "Estado: diseño aprobado por el dueño el 2026-11-30.")
 
@@ -90,7 +90,7 @@ VALUES ('00000000-0000-0000-0000-0000000000aa', 'authenticated', 'authenticated'
 
 - [ ] **Step 3: Write the failing check `supabase/checks/net_worth_check.sql`**
 
-Header comment in the style of `supabase/checks/budget_status_check.sql`: not a migration; run after `20261130000001_net_worth_loans.sql` in the SQL editor, with `supabase db query --linked -f`, or with `supabase/checks/sandbox/run.sh`; one `DO` block that always ends in an exception so everything rolls back; test data in 2099, every test item named `zz ...`; totals compared before and after inserting the test items because `net_worth_by_month()` sums real items too; results `NET WORTH CHECK RESULTS: name=true ...`, every check must say true.
+Header comment in the style of `supabase/checks/budget_status_check.sql`: not a migration; run after `20261201000001_net_worth_loans.sql` in the SQL editor, with `supabase db query --linked -f`, or with `supabase/checks/sandbox/run.sh`; one `DO` block that always ends in an exception so everything rolls back; test data in 2099, every test item named `zz ...`; totals compared before and after inserting the test items because `net_worth_by_month()` sums real items too; results `NET WORTH CHECK RESULTS: name=true ...`, every check must say true.
 
 ```sql
 CREATE OR REPLACE FUNCTION pg_temp.zz_fails(stmt text, code text) RETURNS boolean
@@ -217,7 +217,7 @@ END $$;
 Run: `supabase/checks/sandbox/run.sh -- supabase/checks/net_worth_check.sql`
 Expected: `FAIL net_worth_check.sql: ... relation "public.balance_items" does not exist`, exit 1.
 
-- [ ] **Step 5: Write the tables part of `supabase/migrations/20261130000001_net_worth_loans.sql`**
+- [ ] **Step 5: Write the tables part of `supabase/migrations/20261201000001_net_worth_loans.sql`**
 
 Header comment like the budgets migration (needs `public.is_owner()` and `update_updated_at_column()`; one transaction; real values are loaded by hand, never here). `BEGIN; ... COMMIT;`. Add `COMMENT ON` for each table and for the non-obvious columns (`balance` is principal owed, `annual_rate` is a percentage, `payment_amount` includes `fixed_monthly_fees`, `is_active` vs `closed_on`).
 
@@ -254,13 +254,13 @@ Then: `public.balance_items_validate()` (plpgsql) as a `BEFORE INSERT OR UPDATE`
 
 - [ ] **Step 6: Run the check and confirm it passes**
 
-Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`
+Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`
 Expected: `PASS net_worth_check.sql`, exit 0.
 
 - [ ] **Step 7: Commit** (also the spec status line)
 
 ```bash
-git add supabase/checks/sandbox supabase/migrations/20261130000001_net_worth_loans.sql supabase/checks/net_worth_check.sql docs/superpowers/specs/2026-11-30-net-worth-loans-design.md
+git add supabase/checks/sandbox supabase/migrations/20261201000001_net_worth_loans.sql supabase/checks/net_worth_check.sql docs/superpowers/specs/2026-11-30-net-worth-loans-design.md
 git commit  # "feat(db): balance items, snapshots and loan terms with a local SQL sandbox"
 ```
 
@@ -269,7 +269,7 @@ git commit  # "feat(db): balance items, snapshots and loan terms with a local SQ
 ### Task 2: `balance_latest()` and `net_worth_by_month()`
 
 **Files:**
-- Modify: `supabase/migrations/20261130000001_net_worth_loans.sql` (append before `COMMIT`)
+- Modify: `supabase/migrations/20261201000001_net_worth_loans.sql` (append before `COMMIT`)
 - Modify: `supabase/checks/net_worth_check.sql`
 
 **Interfaces:**
@@ -348,7 +348,7 @@ and after the other-user lines:
 
 - [ ] **Step 2: Run and confirm it fails**
 
-Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`
+Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`
 Expected: `FAIL ... function public.net_worth_by_month(unknown, unknown) does not exist`.
 
 - [ ] **Step 3: Implement both functions in the migration**
@@ -375,7 +375,7 @@ Run: same as Step 2. Expected: `PASS net_worth_check.sql`.
 ### Task 3: `loan_status()` and `loan_schedule()`
 
 **Files:**
-- Modify: `supabase/migrations/20261130000001_net_worth_loans.sql` (append before `COMMIT`)
+- Modify: `supabase/migrations/20261201000001_net_worth_loans.sql` (append before `COMMIT`)
 - Create: `supabase/checks/loan_status_check.sql`
 
 **Interfaces:**
@@ -550,7 +550,7 @@ END $$;
 
 - [ ] **Step 2: Run and confirm it fails**
 
-Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql -- supabase/checks/loan_status_check.sql`
+Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/loan_status_check.sql`
 Expected: `FAIL ... function public.loan_status(unknown) does not exist`.
 
 - [ ] **Step 3: Implement the two helpers, `loan_status` and `loan_schedule` in the migration**
@@ -573,7 +573,7 @@ Order `loan_status` by `counts_as_debt DESC, sort_order, name`. `REVOKE`/`GRANT`
 
 - [ ] **Step 4: Run both checks and confirm they pass**
 
-Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql supabase/checks/loan_status_check.sql`
+Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql supabase/checks/loan_status_check.sql`
 Expected: `PASS net_worth_check.sql` and `PASS loan_status_check.sql`.
 
 - [ ] **Step 5: Commit** (`feat(db): loan_status and loan_schedule`)
@@ -598,7 +598,7 @@ Expected: `PASS net_worth_check.sql` and `PASS loan_status_check.sql`.
 
 - [ ] **Step 2: Prove the template runs and does not disturb the checks**
 
-Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261130000001_net_worth_loans.sql supabase/examples/net_worth_setup.example.sql -- supabase/checks/net_worth_check.sql supabase/checks/loan_status_check.sql`
+Run: `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/examples/net_worth_setup.example.sql -- supabase/checks/net_worth_check.sql supabase/checks/loan_status_check.sql`
 Expected: both `PASS` (the checks compare deltas and filter by their own ids, so pre-existing items must not matter).
 
 - [ ] **Step 3: Extend `multi_user_rls_check.sql`.** Add `'balance_items', 'balance_snapshots', 'loan_terms'` to both table arrays (the other-account finance array and the anon array), and inside the other-account block add `finance_rows := finance_rows + (SELECT count(*) FROM public.balance_latest()) + (SELECT count(*) FROM public.loan_status());` next to the existing `get_pending_payments_next_days` line. This check only runs against Supabase (Task 9).
@@ -782,11 +782,11 @@ Expected: PASS and a clean build.
 
 Every step that touches production needs the owner's explicit OK first, in this conversation. Ask once, listing the commands.
 
-- [ ] **Step 1: Apply the migration** (owner OK): `supabase db query --linked -f supabase/migrations/20261130000001_net_worth_loans.sql`. Expected: no error.
+- [ ] **Step 1: Apply the migration** (owner OK): `supabase db query --linked -f supabase/migrations/20261201000001_net_worth_loans.sql`. Expected: no error.
 
 - [ ] **Step 2: Run the checks against production.** `supabase db query --linked -f supabase/checks/net_worth_check.sql`, then the same for `loan_status_check.sql` and `multi_user_rls_check.sql`. Expected: each ends with its `... CHECK RESULTS:` line and every entry says `true` (the RLS check also reads `ok`). Any `false` stops the task.
 
-- [ ] **Step 3: Record the migration** (owner OK): `supabase migration repair --status applied 20261130000001`. Then update the memory file `phase0-rls-applied.md` with the date and migration.
+- [ ] **Step 3: Record the migration** (owner OK): `supabase migration repair --status applied 20261201000001`. Then update the memory file `phase0-rls-applied.md` with the date and migration.
 
 - [ ] **Step 4: Initial load.** The owner loads the balances as of 2026-11-30 from their own copy of the template, or gives the values to Claude to run through the Supabase connector (`execute_sql`). No real value goes into any repo file, commit, PR body or Actions log. Afterwards `SELECT item_id, name, status FROM public.loan_status();` must show no `no_terms` for a debt that has a schedule, and the owner checks the numbers against their bank.
 
