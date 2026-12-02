@@ -29,5 +29,8 @@
     "vitest": "^1.0.4"
   },
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "4.53.3"
+  }
 }
