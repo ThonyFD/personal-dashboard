@@ -9,14 +9,19 @@ const val CHANNEL_BUDGET = "budget_alerts"
 const val CHANNEL_PAYMENTS = "payment_reminders"
 const val TAG_PAYMENT_REMINDER = "payment-reminder"
 const val TAG_BUDGET_PREFIX = "budget-alert-"
+const val CHANNEL_LATE_FEE = "late_fee_alerts"
+const val TAG_LATE_FEE_REMINDER = "late-fee-reminder"
 
 /** Channel for a push that arrived without one. Unknown tags land in the default channel. */
-fun channelForTag(tag: String?): String =
-    if (tag == TAG_PAYMENT_REMINDER) CHANNEL_PAYMENTS else CHANNEL_BUDGET
+fun channelForTag(tag: String?): String = when (tag) {
+    TAG_PAYMENT_REMINDER -> CHANNEL_PAYMENTS
+    TAG_LATE_FEE_REMINDER -> CHANNEL_LATE_FEE
+    else -> CHANNEL_BUDGET
+}
 
 /** Tab index a tap on the push opens, or null to keep the app's normal start tab. */
 fun tabForPushTag(tag: String?): Int? = when {
-    tag == TAG_PAYMENT_REMINDER -> AppTab.Control.ordinal
+    tag == TAG_PAYMENT_REMINDER || tag == TAG_LATE_FEE_REMINDER -> AppTab.Control.ordinal
     tag != null && tag.startsWith(TAG_BUDGET_PREFIX) -> AppTab.Inicio.ordinal
     else -> null
 }

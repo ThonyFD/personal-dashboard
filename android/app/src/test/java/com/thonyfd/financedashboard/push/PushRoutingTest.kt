@@ -38,6 +38,18 @@ class PushRoutingTest {
     }
 
     @Test
+    fun lateFeeReminderGoesToLateFeeChannel() {
+        assertEquals("late_fee_alerts", CHANNEL_LATE_FEE)
+        assertEquals("late-fee-reminder", TAG_LATE_FEE_REMINDER)
+        assertEquals(CHANNEL_LATE_FEE, channelForTag("late-fee-reminder"))
+    }
+
+    @Test
+    fun lateFeeReminderOpensControl() {
+        assertEquals(AppTab.Control.ordinal, tabForPushTag("late-fee-reminder"))
+    }
+
+    @Test
     fun unknownTagOpensNoTab() {
         assertNull(tabForPushTag(null))
         assertNull(tabForPushTag(""))

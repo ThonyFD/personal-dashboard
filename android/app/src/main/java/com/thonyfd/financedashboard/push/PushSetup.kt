@@ -58,6 +58,9 @@ object PushSetup {
                 },
                 NotificationChannel(CHANNEL_PAYMENTS, "Pagos", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Recordatorio diario de pagos pendientes"
+                },
+                NotificationChannel(CHANNEL_LATE_FEE, "Pagos con recargo", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Avisos diarios de pagos que generan recargo por mora"
                 }
             )
         )

@@ -118,6 +118,10 @@ export interface ManualTransaction {
   notes?: string;
   merchantId?: number;
   categoryId?: number;
+  /** "Genera recargo": gets the late-fee push and banner. */
+  lateFee: boolean;
+  /** Days before the due date the late-fee alert starts (1 to 31). */
+  alertDaysBefore: number;
 }
 
 export interface PendingPayment {
