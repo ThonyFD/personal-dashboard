@@ -2,6 +2,13 @@
 import { BaseParser, ParserConfig, PANAMA_TZ_OFFSET } from './base.js';
 import { ParsedTransaction, GmailMessage } from '../types.js';
 
+// The legal footer of every Banistmo email mentions "números de tarjetas de
+// crédito", so credit card payments must be matched by their exact phrase,
+// never by "pago ... tarjeta ... crédito" spread across the whole body.
+const CARD_PAYMENT_RE = /pago\s+(?:de|a)\s+(?:su\s+)?tarjeta\s+de\s+cr[eé]dito/i;
+// "su pago al servicio Municipio De Panama Placa, a través de la Banistmo App"
+const SERVICE_PAYMENT_RE = /pago\s+al\s+servicio\s+(.+?)\s*,\s*a\s+trav[eé]s/i;
+
 const BANISTMO_CONFIG: ParserConfig = {
   name: 'banistmo',
   senderPatterns: [/@banistmo\.com$/],
@@ -35,14 +42,20 @@ export class BanistmoParser extends BaseParser {
     const merchant = this.extractMerchantFromBody(cleanedBody);
 
     const date = this.extractDate(cleanedBody) || new Date(parseInt(message.internalDate));
-    const cardLast4 = this.extractCardLast4(cleanedBody);
     const referenceNumber = this.extractReferenceNumber(cleanedBody);
 
+    // A "Cuenta de retiro" means the money left a bank account, not a card.
+    const accountLast4 = this.extractAccountLast4(cleanedBody);
+    const cardLast4 = accountLast4 ? null : this.extractCardLast4(cleanedBody);
+
+    // Service payments (utilities, taxes) are spending debited from the account.
+    const isServicePayment = SERVICE_PAYMENT_RE.test(cleanedBody);
+
     // Determine transaction type
-    const type = this.detectTransactionType(cleanedBody);
+    const type = isServicePayment ? 'purchase' : this.detectTransactionType(cleanedBody);
 
     // Determine channel based on transaction type
-    const channel = type === 'purchase' ? 'card' : 'bank_transfer';
+    const channel = type === 'purchase' && !isServicePayment && !accountLast4 ? 'card' : 'bank_transfer';
 
     return {
       type,
@@ -53,8 +66,9 @@ export class BanistmoParser extends BaseParser {
       date: this.normalizeToTimeZone(date),
       timestamp: this.normalizeToTimeZone(date),
       cardLast4: cardLast4 || undefined,
+      accountLast4: accountLast4 || undefined,
       referenceNumber: referenceNumber || undefined,
-      description: `Banistmo ${type}`,
+      description: isServicePayment ? 'Banistmo service payment' : `Banistmo ${type}`,
     };
   }
 
@@ -86,7 +100,7 @@ export class BanistmoParser extends BaseParser {
 
   private detectTransactionType(text: string): 'payment' | 'transfer' | 'purchase' {
     // Credit card payments (manual payments to pay off the card)
-    if (/pago.*tarjeta.*cr[eé]dito/i.test(text)) {
+    if (CARD_PAYMENT_RE.test(text) || /producto\s+a\s+pagar/i.test(text)) {
       return 'payment';
     }
     // Transfers
@@ -142,7 +156,13 @@ export class BanistmoParser extends BaseParser {
       return beneficiaryMatch[1].trim();
     }
 
-    // Priority 3: Extract card number for credit card payments (from Banca en línea)
+    // Priority 3: Service payments ("su pago al servicio X, a través de ...")
+    const serviceMatch = SERVICE_PAYMENT_RE.exec(text);
+    if (serviceMatch?.[1]?.trim()) {
+      return serviceMatch[1].trim();
+    }
+
+    // Priority 4: Extract card number for credit card payments (from Banca en línea)
     // Banistmo emails usually have "Producto a pagar: *XXXX"
     // After HTML cleaning, it becomes "Producto a pagar *XXXX" or "Producto a pagar: *XXXX"
     // Be specific to avoid catching phone numbers like (507) XXX-XXXX
@@ -160,11 +180,17 @@ export class BanistmoParser extends BaseParser {
     }
 
     // Fallback to generic
-    if (/pago.*tarjeta.*cr[eé]dito/i.test(text)) {
+    if (CARD_PAYMENT_RE.test(text)) {
       return 'Pago de Tarjeta de Crédito';
     }
 
     return null;
+  }
+
+  private extractAccountLast4(text: string): string | null {
+    // "Cuenta de retiro: ******4321"
+    const m = /cuenta\s+de\s+retiro:?\s*\**\s*(\d{4})\b/i.exec(text);
+    return m ? m[1] : null;
   }
 
   private extractReferenceNumber(text: string): string | null {
