@@ -114,6 +114,19 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     // Shows full-screen loader only on first load per month (hasLoaded = false).
     // When called after actions (add/edit), hasLoaded is already true so the
     // LazyColumn stays alive and the scroll position is preserved.
+    // Late-fee banner: today's alerts from the database. A failure hides the banner
+    // and leaves the rest of the screen working.
+    suspend fun reloadLateFeeAlerts() {
+        lateFeeAlerts = try {
+            repo.fetchLateFeeAlerts()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MonthlyControl", "late-fee alerts failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+
     suspend fun load() {
         if (!hasLoaded) state = state.copy(isLoading = true, error = null)
         try {
@@ -131,15 +144,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
         } catch (e: Exception) {
             state = state.copy(isLoading = false, error = e.message)
         }
-        lateFeeAlerts = try {
-            repo.fetchLateFeeAlerts()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The banner hides; the rest of the screen keeps working.
-            Log.w("MonthlyControl", "late-fee alerts failed: ${e.javaClass.simpleName}")
-            emptyList()
-        }
+        reloadLateFeeAlerts()
     }
 
     // "✓ Pagado" in the banner: marks the row paid and reloads month and banner.
@@ -345,6 +350,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                                 try {
                                     repo.togglePaid(txn.id, newPaid)
                                     Toast.makeText(context, if (newPaid) "Marcado como pagado" else "Marcado como pendiente", Toast.LENGTH_SHORT).show()
+                                    if (txn.lateFee) reloadLateFeeAlerts()
                                 } catch (e: Exception) {
                                     // Revert optimistic change on error
                                     state = state.copy(
@@ -485,6 +491,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                         try {
                             repo.deleteTransaction(txn.id)
                             Toast.makeText(context, "Transacción eliminada", Toast.LENGTH_SHORT).show()
+                            if (txn.lateFee) reloadLateFeeAlerts()
                         } catch (e: Exception) {
                             load() // Revert by reloading on error
                             Toast.makeText(context, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
