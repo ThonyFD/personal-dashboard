@@ -569,6 +569,134 @@
   color: var(--c-negative);
 }
 
+/* Late-fee alerts banner: overdue rows use the danger colour, upcoming ones warning. */
+.late-fee-banner {
+  border-color: color-mix(in srgb, var(--c-warning) 45%, var(--c-border));
+  overflow-x: visible;
+}
+
+.late-fee-banner .late-fee-banner-title {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.late-fee-banner-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.late-fee-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--r-md);
+  border-left: 3px solid var(--late-fee-accent);
+  background: color-mix(in srgb, var(--late-fee-accent) 8%, transparent);
+}
+
+.late-fee-banner-row.is-overdue {
+  --late-fee-accent: var(--c-negative);
+}
+
+.late-fee-banner-row.is-upcoming {
+  --late-fee-accent: var(--c-warning);
+}
+
+.late-fee-banner-label {
+  font-family: var(--f-label);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--late-fee-accent);
+  white-space: nowrap;
+}
+
+.late-fee-banner-desc {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.late-fee-banner-amount {
+  font-family: var(--f-numeric);
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.late-fee-banner-paid {
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--late-fee-accent);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.late-fee-banner-paid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--late-fee-accent) 18%, transparent);
+}
+
+.late-fee-banner-paid:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+/* "Genera recargo" form fields and table icon. */
+.late-fee-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.late-fee-fields.is-compact {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.late-fee-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.late-fee-days {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--c-text-2);
+}
+
+.late-fee-days input {
+  width: 4.5rem;
+  padding: 0.3rem 0.4rem;
+}
+
+.late-fee-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--c-warning);
+}
+
+.late-fee-icon {
+  margin-left: 0.4rem;
+  font-size: 0.85em;
+  cursor: help;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .month-navigator {
