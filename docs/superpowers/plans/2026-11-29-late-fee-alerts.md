@@ -37,7 +37,7 @@
 ### Task 1: Database migration and check
 
 **Files:**
-- Create: `supabase/migrations/20261129000001_late_fee_alerts.sql`
+- Create: `supabase/migrations/20261204000001_late_fee_alerts.sql`
 - Create: `supabase/checks/late_fee_alerts_check.sql`
 
 **Interfaces:**
@@ -75,7 +75,7 @@
 - [ ] **Step 4: Commit**
 
 ```bash
-git add supabase/migrations/20261129000001_late_fee_alerts.sql supabase/checks/late_fee_alerts_check.sql
+git add supabase/migrations/20261204000001_late_fee_alerts.sql supabase/checks/late_fee_alerts_check.sql
 git commit -m "feat(db): late-fee flag, alert window and forward propagation"
 ```
 
@@ -388,7 +388,7 @@ it('saveWithLateFee skips set_late_fee when nothing changed', async () => { /* o
 
 - [ ] **Step 1: Whole-branch checks**: `npx vitest run` at the worktree root, `npm run build --workspace finance-agent-dashboard`, Android `:app:testDebugUnitTest :app:assembleDebug`. Expected: all green. `git diff origin/development --stat` shows no `index.html`, `local.properties`, dumps or real names.
 
-- [ ] **Step 2: Apply the migration in prod** (owner OK): `supabase db query --linked -f supabase/migrations/20261129000001_late_fee_alerts.sql`; then `supabase migration repair --status applied 20261129000001`; then run `supabase/checks/late_fee_alerts_check.sql` the same way. Expected: only `=true` in the results message. Update memory `phase0-rls-applied.md` with the date.
+- [ ] **Step 2: Apply the migration in prod** (owner OK): `supabase db query --linked -f supabase/migrations/20261204000001_late_fee_alerts.sql`; then `supabase migration repair --status applied 20261204000001`; then run `supabase/checks/late_fee_alerts_check.sql` the same way. Expected: only `=true` in the results message. Update memory `phase0-rls-applied.md` with the date.
 
 - [ ] **Step 3: PR into `development`** (owner OK to push): `gh pr create --base development` with a body that lists the migration-first order and ends with the attribution lines. After merge, PR `development` into `main` (owner OK). The sender runs from `main`, so Step 2 must be done first.
 

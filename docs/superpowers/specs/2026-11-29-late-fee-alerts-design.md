@@ -57,7 +57,7 @@ The owner picked 1.
 
 ## Design
 
-### Database (migration `supabase/migrations/20261129000001_late_fee_alerts.sql`)
+### Database (migration `supabase/migrations/20261204000001_late_fee_alerts.sql`)
 
 Columns:
 
@@ -128,7 +128,7 @@ Check file `supabase/checks/late_fee_alerts_check.sql` (same style as `budget_st
 
 ## Rollout order
 
-1. With the owner's OK: apply the migration in prod by hand, run `migration repair` for `20261129000001`, run the check file (all true).
+1. With the owner's OK: apply the migration in prod by hand, run `migration repair` for `20261204000001`, run the check file (all true).
 2. PR from `feat/late-fee-alerts` into `development`, then `development` into `main`. The sender calls the new function from `main`, so step 1 must come first or the daily job fails.
 3. Web deploy from `main` (`npm run deploy:dashboard`).
 4. Android build installed on the owner's phone.

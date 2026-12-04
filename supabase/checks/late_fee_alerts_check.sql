@@ -1,5 +1,5 @@
 -- Late-fee alerts check. NOT a migration: run by hand after
--- 20261129000001_late_fee_alerts.sql (Supabase SQL editor, or
+-- 20261204000001_late_fee_alerts.sql (Supabase SQL editor, or
 -- `supabase db query --linked -f supabase/checks/late_fee_alerts_check.sql`).
 -- Nothing to fill in.
 --
