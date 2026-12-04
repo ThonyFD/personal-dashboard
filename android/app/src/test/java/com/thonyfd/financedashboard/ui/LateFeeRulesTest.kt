@@ -17,6 +17,10 @@ class LateFeeRulesTest {
         assertEquals(7, DEFAULT_ALERT_DAYS)
         assertEquals("Agrega el día de pago para activar alertas", LATE_FEE_NEEDS_DAY)
         assertEquals("Avisar días antes debe ser de 1 a 31", LATE_FEE_DAYS_RANGE)
+        assertEquals(
+            "Se guardó la transacción, pero no se pudo actualizar \"Genera recargo\". Revisa los meses siguientes.",
+            LATE_FEE_PARTIAL_SAVE,
+        )
     }
 
     @Test

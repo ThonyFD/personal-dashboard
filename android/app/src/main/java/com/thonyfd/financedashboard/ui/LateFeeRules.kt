@@ -20,6 +20,10 @@ const val DEFAULT_ALERT_DAYS = 7
 const val LATE_FEE_NEEDS_DAY = "Agrega el día de pago para activar alertas"
 const val LATE_FEE_DAYS_RANGE = "Avisar días antes debe ser de 1 a 31"
 
+/** The row saved but set_late_fee failed, so later months may not match. */
+const val LATE_FEE_PARTIAL_SAVE =
+    "Se guardó la transacción, pero no se pudo actualizar \"Genera recargo\". Revisa los meses siguientes."
+
 private val WHOLE_NUMBER = Regex("^\\d+$")
 
 fun lateFeeLabel(daysUntil: Int): String = when {
