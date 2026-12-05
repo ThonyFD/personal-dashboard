@@ -15,6 +15,7 @@ import {
   type BudgetStatus,
 } from '../api/budgets-client'
 import { fetchCategories } from '../api/categories-client'
+import { MONTH_NAMES, canSaveMonths, outOfSeason, seasonLabel, toggleMonth } from '../lib/budget-season'
 import { formatCurrency } from '../utils/format'
 import { useChartColors } from '../theme/AppearanceContext'
 import './Budgets.css'
@@ -100,6 +101,12 @@ interface FormState {
   label: string
   emoji: string
   monthlyLimit: string
+  activeMonths: number[] | null
+}
+
+function SeasonTag({ activeMonths }: Pick<Budget, 'activeMonths'>) {
+  const label = seasonLabel(activeMonths)
+  return label ? <div className="budget-season-tag">{label}</div> : null
 }
 
 export default function Budgets() {
@@ -138,16 +145,16 @@ export default function Budgets() {
 
   const saveMutation = useMutation({
     mutationFn: async (f: FormState) => {
-      const monthlyLimit = Number(f.monthlyLimit)
+      const details = {
+        label: f.label.trim(),
+        emoji: f.emoji.trim() || '💸',
+        monthlyLimit: Number(f.monthlyLimit),
+        activeMonths: f.activeMonths,
+      }
       if (f.id) {
-        await updateBudget(f.id, { label: f.label.trim(), emoji: f.emoji.trim() || '💸', monthlyLimit })
+        await updateBudget(f.id, details)
       } else {
-        await createBudget({
-          categoryId: Number(f.categoryId),
-          label: f.label.trim(),
-          emoji: f.emoji.trim() || '💸',
-          monthlyLimit,
-        })
+        await createBudget({ categoryId: Number(f.categoryId), ...details })
       }
     },
     onSuccess: (_d, f) => {
@@ -220,6 +227,7 @@ export default function Budgets() {
   const budgetByCategory = useMemo(() => new Map(budgets.map((b) => [b.categoryId, b])), [budgets])
   const categoryName = (id: number) => categories.find((c) => c.id === id)?.name ?? `Categoría ${id}`
   const pausedBudgets = budgets.filter((b) => !b.isActive)
+  const outOfSeasonBudgets = outOfSeason(budgets, selectedMonth)
   const freeCategories = categories.filter((c) => !budgetByCategory.has(c.id))
 
   const totals = useMemo(() => {
@@ -230,15 +238,28 @@ export default function Budgets() {
 
   const openCreate = () => {
     const first = freeCategories[0]
-    setForm({ categoryId: first?.id ?? '', label: first?.name ?? '', emoji: first?.icon ?? '💸', monthlyLimit: '' })
+    setForm({
+      categoryId: first?.id ?? '',
+      label: first?.name ?? '',
+      emoji: first?.icon ?? '💸',
+      monthlyLimit: '',
+      activeMonths: null,
+    })
   }
 
   const openEdit = (b: Budget) =>
-    setForm({ id: b.id, categoryId: b.categoryId, label: b.label, emoji: b.emoji, monthlyLimit: String(b.monthlyLimit) })
+    setForm({
+      id: b.id,
+      categoryId: b.categoryId,
+      label: b.label,
+      emoji: b.emoji,
+      monthlyLimit: String(b.monthlyLimit),
+      activeMonths: b.activeMonths === null ? null : [...b.activeMonths],
+    })
 
   const submitForm = (e: FormEvent) => {
     e.preventDefault()
-    if (!form) return
+    if (!form || !canSaveMonths(form.activeMonths)) return
     if (!form.id && form.categoryId === '') return
     if (!(Number(form.monthlyLimit) > 0) || !form.label.trim()) return
     saveMutation.mutate(form)
@@ -274,6 +295,19 @@ export default function Budgets() {
   const pendingLegacy = legacy.filter((l) => !budgetByCategory.has(Number(l.categoryId)))
   // Without categories every entry would be skipped, so importing is blocked.
   const categoriesUnavailable = categoriesQuery.isLoading || categoriesQuery.isError || categories.length === 0
+  const activeMonths = form?.activeMonths ?? null
+  const monthsInvalid = !canSaveMonths(activeMonths)
+
+  const deleteActions = (id: number) => confirmDeleteId === id ? (
+    <>
+      <button type="button" className={btn('danger', 'budgets-btn--sm')} disabled={deleteMutation.isPending}
+        onClick={() => deleteMutation.mutate(id)}>Sí, eliminar</button>
+      <button type="button" className={btn('ghost', CARD_ACTION)} onClick={() => setConfirmDeleteId(null)}>No</button>
+    </>
+  ) : (
+    <button type="button" className={btn('ghost', `${CARD_ACTION} budgets-btn--quiet-danger`)}
+      onClick={() => setConfirmDeleteId(id)}>Eliminar</button>
+  )
 
   return (
     <div className="budgets-page">
@@ -355,12 +389,14 @@ export default function Budgets() {
       </div>
 
       {status.length === 0 ? (
-        <div className="card budgets-empty">
-          <p>Todavía no hay presupuestos activos. Crea uno para empezar a recibir alertas.</p>
-          {freeCategories.length > 0 && (
-            <button type="button" className={btn('primary')} onClick={openCreate}>Crear presupuesto</button>
-          )}
-        </div>
+        outOfSeasonBudgets.length === 0 && (
+          <div className="card budgets-empty">
+            <p>Todavía no hay presupuestos activos. Crea uno para empezar a recibir alertas.</p>
+            {freeCategories.length > 0 && (
+              <button type="button" className={btn('primary')} onClick={openCreate}>Crear presupuesto</button>
+            )}
+          </div>
+        )
       ) : (
         <div className="budgets-grid">
           {status.map((row) => {
@@ -376,6 +412,7 @@ export default function Budgets() {
                 <div className="budget-card__head">
                   <div>
                     <h3 className="budget-card__title">{row.emoji} {row.label}</h3>
+                    {budget && <SeasonTag activeMonths={budget.activeMonths} />}
                     <div className="budget-card__category">{categoryName(row.categoryId)}</div>
                   </div>
                   <span className="budget-pill">{Math.floor(pct)} %</span>
@@ -405,16 +442,7 @@ export default function Budgets() {
                     <button type="button" className={btn('ghost', CARD_ACTION)} onClick={() => openEdit(budget)}>Editar</button>
                     <button type="button" className={btn('ghost', CARD_ACTION)} disabled={toggleMutation.isPending}
                       onClick={() => toggleMutation.mutate(budget)}>Pausar</button>
-                    {confirmDeleteId === budget.id ? (
-                      <>
-                        <button type="button" className={btn('danger', 'budgets-btn--sm')} disabled={deleteMutation.isPending}
-                          onClick={() => deleteMutation.mutate(budget.id)}>Sí, eliminar</button>
-                        <button type="button" className={btn('ghost', CARD_ACTION)} onClick={() => setConfirmDeleteId(null)}>No</button>
-                      </>
-                    ) : (
-                      <button type="button" className={btn('ghost', `${CARD_ACTION} budgets-btn--quiet-danger`)}
-                        onClick={() => setConfirmDeleteId(budget.id)}>Eliminar</button>
-                    )}
+                    {deleteActions(budget.id)}
                   </div>
                 )}
               </div>
@@ -452,27 +480,40 @@ export default function Budgets() {
         </div>
       )}
 
+      {outOfSeasonBudgets.length > 0 && (
+        <div className="card" style={{ marginBottom: '1.5rem' }}>
+          <h2>Fuera de temporada</h2>
+          <p className="budgets-section-hint">No cuentan este mes.</p>
+          {outOfSeasonBudgets.map((b) => (
+            <div key={b.id} className="budgets-list-row">
+              <div>
+                <div>{b.emoji} {b.label} · {money(b.monthlyLimit)}</div>
+                <SeasonTag activeMonths={b.activeMonths} />
+              </div>
+              <div className="budgets-list-actions">
+                <button type="button" className={btn('ghost', CARD_ACTION)} onClick={() => openEdit(b)}>Editar</button>
+                {deleteActions(b.id)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {pausedBudgets.length > 0 && (
         <div className="card" style={{ marginBottom: '1.5rem' }}>
           <h2>Pausados</h2>
           <p className="budgets-section-hint">No cuentan para las alertas.</p>
           {pausedBudgets.map((b) => (
-            <div key={b.id} className="budgets-paused-row">
-              <span>{b.emoji} {b.label} · {money(b.monthlyLimit)}</span>
-              <span style={{ display: 'flex', gap: '0.4rem' }}>
+            <div key={b.id} className="budgets-list-row">
+              <div>
+                <div>{b.emoji} {b.label} · {money(b.monthlyLimit)}</div>
+                <SeasonTag activeMonths={b.activeMonths} />
+              </div>
+              <div className="budgets-list-actions">
                 <button type="button" className={btn('ghost', 'budgets-btn--sm')} disabled={toggleMutation.isPending}
                   onClick={() => toggleMutation.mutate(b)}>Activar</button>
-                {confirmDeleteId === b.id ? (
-                  <>
-                    <button type="button" className={btn('danger', 'budgets-btn--sm')} disabled={deleteMutation.isPending}
-                      onClick={() => deleteMutation.mutate(b.id)}>Sí, eliminar</button>
-                    <button type="button" className={btn('ghost', CARD_ACTION)} onClick={() => setConfirmDeleteId(null)}>No</button>
-                  </>
-                ) : (
-                  <button type="button" className={btn('ghost', `${CARD_ACTION} budgets-btn--quiet-danger`)}
-                    onClick={() => setConfirmDeleteId(b.id)}>Eliminar</button>
-                )}
-              </span>
+                {deleteActions(b.id)}
+              </div>
             </div>
           ))}
         </div>
@@ -529,6 +570,37 @@ export default function Budgets() {
                 value={form.monthlyLimit} className="budgets-field"
                 onChange={(e) => setForm({ ...form, monthlyLimit: e.target.value })} />
             </div>
+
+            <fieldset className="budgets-dialog__row budgets-season-fields">
+              <legend className="budgets-label">Meses</legend>
+              <div className="budgets-season-options">
+                <label className="budgets-check">
+                  <input type="radio" name="budget-season" checked={activeMonths === null}
+                    onChange={() => setForm({ ...form, activeMonths: null })} />
+                  Todo el año
+                </label>
+                <label className="budgets-check">
+                  <input type="radio" name="budget-season" checked={activeMonths !== null}
+                    onChange={() => setForm({ ...form, activeMonths: activeMonths ?? [] })} />
+                  Solo en...
+                </label>
+              </div>
+              {activeMonths !== null && (
+                <>
+                  <div className="budgets-season-months" role="group" aria-label="Meses"
+                    aria-describedby={monthsInvalid ? 'budget-months-error' : undefined}>
+                    {MONTH_NAMES.map((name, index) => (
+                      <button key={name} type="button" className={btn('ghost', 'budgets-btn--sm budgets-season-month')}
+                        aria-label={name} aria-pressed={activeMonths.includes(index + 1)}
+                        onClick={() => setForm({ ...form, activeMonths: toggleMonth(activeMonths, index + 1) })}>
+                        {name.slice(0, 3)}
+                      </button>
+                    ))}
+                  </div>
+                  {monthsInvalid && <p id="budget-months-error" role="alert" className="budgets-season-error">Elige al menos un mes.</p>}
+                </>
+              )}
+            </fieldset>
 
             <div className="budgets-dialog__actions">
               <button type="button" className={btn('ghost')} disabled={saveMutation.isPending} onClick={() => setForm(null)}>Cancelar</button>
