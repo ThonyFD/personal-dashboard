@@ -102,7 +102,7 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
     enabled: merchantId !== null,
   })
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories, isError: categoriesError, isPending: categoriesPending } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
     staleTime: 10 * 60 * 1000,
@@ -137,8 +137,18 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
   }
 
   const currentCategory = merchant ? (merchant.isOwnAccount ? OWN_ACCOUNT : merchant.categoryId) : null
-  const sortedCategories = [...categories].sort((a, b) => a.name.localeCompare(b.name))
-  const merchantCategoryName = categories.find((cat) => cat.id === merchant?.categoryId)?.name ?? null
+  const sortedCategories = [...(categories ?? [])].sort((a, b) => a.name.localeCompare(b.name))
+  const categoryOptions = sortedCategories.map((cat) => (
+    <option key={cat.id} value={cat.id}>
+      {cat.icon} {cat.name}
+    </option>
+  ))
+  const merchantCategoryName = categories?.find((cat) => cat.id === merchant?.categoryId)?.name ?? null
+  const categoryLoadStatus = categoriesError
+    ? 'No se pudieron cargar las categorías.'
+    : categoriesPending || categories === undefined
+      ? 'Cargando categorías…'
+      : null
 
   return (
     <div
@@ -195,11 +205,7 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
                 Sin categoría
               </option>
             )}
-            {sortedCategories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.icon} {cat.name}
-              </option>
-            ))}
+            {categoryOptions}
             <option value={OWN_ACCOUNT}>🔁 Cuenta propia</option>
           </select>
           <span role="status" style={{ fontSize: '0.78rem', color: categoryMutation.isError ? 'var(--c-negative)' : 'var(--c-muted)' }}>
@@ -221,26 +227,23 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
           </label>
           <select
             id="txn-own-category"
-            value={positiveId(detail.category_id) ?? ''}
-            disabled={transactionCategoryMutation.isPending}
+            value={categoryLoadStatus ? '' : positiveId(detail.category_id) ?? ''}
+            disabled={categoryLoadStatus !== null || transactionCategoryMutation.isPending}
+            aria-describedby="txn-own-category-status"
             onChange={(e) => transactionCategoryMutation.mutate(positiveId(e.target.value))}
             style={categorySelectStyle}
           >
-            <option value="">{inheritOptionLabel(merchantCategoryName)}</option>
-            {sortedCategories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.icon} {cat.name}
-              </option>
-            ))}
+            <option value="">{categoryLoadStatus ? null : inheritOptionLabel(merchantCategoryName)}</option>
+            {categoryLoadStatus === null && categoryOptions}
           </select>
-          <span role="status" style={{ fontSize: '0.78rem', color: transactionCategoryMutation.isError ? 'var(--c-negative)' : 'var(--c-muted)' }}>
-            {transactionCategoryMutation.isPending
+          <span id="txn-own-category-status" role="status" style={{ fontSize: '0.78rem', color: categoriesError || (!categoryLoadStatus && transactionCategoryMutation.isError) ? 'var(--c-negative)' : 'var(--c-muted)' }}>
+            {categoryLoadStatus ?? (transactionCategoryMutation.isPending
               ? 'Guardando…'
               : transactionCategoryMutation.isError
                 ? 'No se pudo guardar.'
                 : transactionCategoryMutation.isSuccess
                   ? 'Guardado. Solo esta transacción.'
-                  : 'Solo esta transacción.'}
+                  : 'Solo esta transacción.')}
           </span>
         </div>
       )}
