@@ -1,6 +1,7 @@
 -- Transaction category and seasonal budget check. NOT a migration: run by hand
 -- in the Supabase SQL editor after 20261205000001_transaction_category.sql.
 --
+-- December Navidad spend is 45.00: 30.00 with a merchant and 15.00 without one.
 -- The final exception rolls back the synthetic 2099 rows and prints
 -- "TRANSACTION CATEGORY CHECK RESULTS: name=t ...". Every check must say t.
 
@@ -14,6 +15,7 @@ DECLARE
   untagged_txn_id public.transactions.id%TYPE;
   tagged_txn_id public.transactions.id%TYPE;
   own_txn_id public.transactions.id%TYPE;
+  no_merchant_txn_id public.transactions.id%TYPE;
   follows_move boolean;
   rejected_constraint text;
   results text := '';
@@ -53,6 +55,11 @@ BEGIN
   VALUES (mail_id, own_id, 'TRANSFER', 'MOBILE_PAYMENT', 500.00, '2099-12-07', 'zz-check', 'zz-txn-category-3', navidad_cat_id)
   RETURNING id INTO own_txn_id;
 
+  INSERT INTO public.transactions
+    (email_id, merchant_id, txn_type, channel, amount, txn_date, provider, idempotency_key, category_id)
+  VALUES (mail_id, NULL, 'PURCHASE', 'CARD', 15.00, '2099-12-08', 'zz-check', 'zz-txn-category-4', navidad_cat_id)
+  RETURNING id INTO no_merchant_txn_id;
+
   INSERT INTO public.budgets (category_id, label, monthly_limit, active_months)
   VALUES
     (shop_cat_id, 'zz shop cat', 100.00, NULL),
@@ -63,8 +70,8 @@ BEGIN
     EXISTS (SELECT 1 FROM public.budget_status('2099-12-20') WHERE category_id = shop_cat_id AND spent = 40.00)
   );
   results := results || format(
-    ' navidad_spent_is_30=%s',
-    EXISTS (SELECT 1 FROM public.budget_status('2099-12-20') WHERE category_id = navidad_cat_id AND spent = 30.00)
+    ' navidad_spent_is_45=%s',
+    EXISTS (SELECT 1 FROM public.budget_status('2099-12-20') WHERE category_id = navidad_cat_id AND spent = 45.00)
   );
   results := results || format(
     ' navidad_hidden_in_november=%s',
@@ -86,6 +93,13 @@ BEGIN
   results := results || format(
     ' view_own_account_no_category=%s',
     EXISTS (SELECT 1 FROM public.v_transactions WHERE id = own_txn_id AND category_id IS NULL)
+  );
+  results := results || format(
+    ' view_no_merchant_effective_category=%s',
+    EXISTS (
+      SELECT 1 FROM public.v_transactions
+      WHERE id = no_merchant_txn_id AND merchant_id IS NULL AND category_id = navidad_cat_id
+    )
   );
 
   UPDATE public.merchants SET category_id = navidad_cat_id WHERE id = shop_id;

@@ -196,7 +196,7 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
           <select
             id="txn-merchant-category"
             value={currentCategory ?? ''}
-            disabled={categoryMutation.isPending}
+            disabled={categoryLoadStatus !== null || categoryMutation.isPending}
             onChange={(e) => categoryMutation.mutate(Number(e.target.value))}
             style={categorySelectStyle}
           >
@@ -214,8 +214,8 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
               : categoryMutation.isError
                 ? 'No se pudo guardar.'
                 : categoryMutation.isSuccess
-                  ? 'Guardado. Aplica a todas sus transacciones.'
-                  : 'Aplica a todas sus transacciones.'}
+                  ? 'Guardado. Es la categoría por defecto de sus transacciones.'
+                  : 'Categoría por defecto de sus transacciones.'}
           </span>
         </div>
       )}

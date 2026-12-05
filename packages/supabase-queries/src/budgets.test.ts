@@ -64,7 +64,11 @@ describe('budget active months', () => {
     expect(budget.activeMonths).toEqual(expected);
   });
 
-  it('clears active_months when the update explicitly passes null', async () => {
+  it.each([
+    { scenario: 'setting the schedule', patch: { activeMonths: [12] }, expected: { active_months: [12] } },
+    { scenario: 'clearing the schedule', patch: { activeMonths: null }, expected: { active_months: null } },
+    { scenario: 'leaving the schedule alone', patch: { isActive: false }, expected: { is_active: false } },
+  ])('writes the expected fields when $scenario', async ({ patch, expected }) => {
     const calls: unknown[][] = [];
     const client = {
       from: (table: string) => ({
@@ -77,8 +81,8 @@ describe('budget active months', () => {
       }),
     } as unknown as SupabaseClient;
 
-    await updateBudget(client, 3, { activeMonths: null });
-    expect(calls).toEqual([['budgets', { active_months: null }, 'id', 3]]);
+    await updateBudget(client, 3, patch);
+    expect(calls).toStrictEqual([['budgets', expected, 'id', 3]]);
   });
 });
 

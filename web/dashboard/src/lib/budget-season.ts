@@ -10,7 +10,7 @@ export function isInSeason(activeMonths: number[] | null, yearMonth: string): bo
 export function seasonLabel(activeMonths: number[] | null): string | null {
   if (!activeMonths?.length) return null
 
-  const months = [...activeMonths].sort((a, b) => a - b).map((month) => MONTH_NAMES[month - 1])
+  const months = [...new Set(activeMonths)].sort((a, b) => a - b).map((month) => MONTH_NAMES[month - 1])
   const last = months.pop()
   return `Solo ${months.length ? `${months.join(', ')} y ` : ''}${last}`
 }
@@ -21,11 +21,14 @@ export function toggleMonth(months: number[], month: number): number[] {
   return [...selected].sort((a, b) => a - b)
 }
 
-export function outOfSeason<T extends { isActive: boolean; activeMonths: number[] | null }>(
+export function outOfSeason<T extends { categoryId: number; isActive: boolean; activeMonths: number[] | null }>(
   budgets: T[],
   yearMonth: string,
+  statusCategoryIds?: ReadonlySet<number>,
 ): T[] {
-  return budgets.filter((budget) => budget.isActive && !isInSeason(budget.activeMonths, yearMonth))
+  return budgets.filter((budget) =>
+    budget.isActive && !statusCategoryIds?.has(budget.categoryId) && !isInSeason(budget.activeMonths, yearMonth),
+  )
 }
 
 export function canSaveMonths(activeMonths: number[] | null): boolean {

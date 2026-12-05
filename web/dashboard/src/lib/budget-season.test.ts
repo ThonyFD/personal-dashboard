@@ -23,6 +23,10 @@ describe('seasonLabel', () => {
     expect(seasonLabel([12, 11])).toBe('Solo noviembre y diciembre')
     expect(seasonLabel([1, 2, 3])).toBe('Solo enero, febrero y marzo')
   })
+
+  it('lists duplicate months only once', () => {
+    expect(seasonLabel([12, 12])).toBe('Solo diciembre')
+  })
 })
 
 describe('toggleMonth', () => {
@@ -41,12 +45,20 @@ describe('toggleMonth', () => {
 describe('outOfSeason', () => {
   it('lists only active budgets that do not apply to the selected month', () => {
     const budgets = [
-      { id: 1, isActive: true, activeMonths: [12] },
-      { id: 2, isActive: false, activeMonths: [12] },
-      { id: 3, isActive: true, activeMonths: null },
+      { categoryId: 1, isActive: true, activeMonths: [12] },
+      { categoryId: 2, isActive: false, activeMonths: [12] },
+      { categoryId: 3, isActive: true, activeMonths: null },
     ]
     expect(outOfSeason(budgets, '2026-11')).toEqual([budgets[0]])
     expect(outOfSeason(budgets, '2025-12')).toEqual([])
+  })
+
+  it('excludes off-season budgets still displayed in the status rows', () => {
+    const budgets = [
+      { id: 1, categoryId: 10, isActive: true, activeMonths: [12] },
+      { id: 2, categoryId: 20, isActive: true, activeMonths: [12] },
+    ]
+    expect(outOfSeason(budgets, '2026-11', new Set([10]))).toEqual([budgets[1]])
   })
 })
 

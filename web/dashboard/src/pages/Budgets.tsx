@@ -129,7 +129,7 @@ export default function Budgets() {
     setTimeout(() => setToast(null), 3000)
   }
 
-  const statusQuery = useQuery({ queryKey: ['budget-status', asOf ?? 'today'], queryFn: () => fetchBudgetStatus(asOf) })
+  const statusQuery = useQuery({ queryKey: ['budget-status', selectedMonth], queryFn: () => fetchBudgetStatus(asOf) })
   const budgetsQuery = useQuery({ queryKey: ['budgets'], queryFn: fetchBudgets })
   const categoriesQuery = useQuery({ queryKey: ['categories'], queryFn: () => fetchCategories() })
   const settingsQuery = useQuery({ queryKey: ['alert-settings'], queryFn: fetchAlertSettings })
@@ -227,7 +227,7 @@ export default function Budgets() {
   const budgetByCategory = useMemo(() => new Map(budgets.map((b) => [b.categoryId, b])), [budgets])
   const categoryName = (id: number) => categories.find((c) => c.id === id)?.name ?? `Categoría ${id}`
   const pausedBudgets = budgets.filter((b) => !b.isActive)
-  const outOfSeasonBudgets = outOfSeason(budgets, selectedMonth)
+  const outOfSeasonBudgets = outOfSeason(budgets, selectedMonth, new Set(status.map((row) => row.categoryId)))
   const freeCategories = categories.filter((c) => !budgetByCategory.has(c.id))
 
   const totals = useMemo(() => {

@@ -43,7 +43,18 @@ describe('own-account merchants', () => {
     expect(mapTransactionRow({ ...base, merchant_is_own_account: false }).merchant?.isOwnAccount).toBe(false);
   });
 
-  it('the alert path reads the effective category and own-account flag', async () => {
+  it.each([
+    {
+      scenario: 'a categorized transaction',
+      row: { merchant_category_id: 2, category_id: 22, merchant_is_own_account: false },
+      expected: { categoryId: 22, isOwnAccount: false },
+    },
+    {
+      scenario: 'an own-account transaction',
+      row: { merchant_category_id: null, category_id: null, merchant_is_own_account: true },
+      expected: { categoryId: null, isOwnAccount: true },
+    },
+  ])('the alert path reads the effective category and own-account flag for $scenario', async ({ row, expected }) => {
     let selected = '';
     const client = {
       from: () => ({
@@ -54,7 +65,7 @@ describe('own-account merchants', () => {
               maybeSingle: async () => ({
                 data: {
                   id: 5, amount: '300', txn_type: 'TRANSFER', txn_date: '2026-11-25', merchant_name: 'X',
-                  card_last4: null, merchant_category_id: 2, category_id: 22, merchant_is_own_account: true,
+                  card_last4: null, ...row,
                 },
                 error: null,
               }),
@@ -69,8 +80,7 @@ describe('own-account merchants', () => {
     expect(columns).toContain('category_id');
     expect(columns).not.toContain('merchant_category_id');
     expect(columns).toContain('merchant_is_own_account');
-    expect(txn?.categoryId).toBe(22);
-    expect(txn?.isOwnAccount).toBe(true);
+    expect(txn).toMatchObject(expected);
   });
 });
 
