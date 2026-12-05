@@ -114,6 +114,7 @@ const V_TXN_SELECT = [
   'category_id', 'category_name', 'category_icon', 'category_color',
   'email_sender', 'email_subject', 'email_received_at',
   'merchant_is_own_account',
+  'transaction_category_id',
 ].join(', ');
 
 export function mapTransactionRow(row: any): Transaction {
@@ -129,6 +130,7 @@ export function mapTransactionRow(row: any): Transaction {
     provider: row.provider,
     card_last4: row.card_last4,
     description: row.description,
+    categoryOverrideId: row.transaction_category_id ?? null,
     merchant: row.merchant_normalized_name
       ? {
           name: row.merchant_normalized_name,
@@ -298,7 +300,7 @@ export async function fetchTransactionSummary(
 }
 
 // Fetches the full raw transactions-table row (every column) for the detail view.
-// Reads the base table directly — not v_transactions — so all DB fields are returned.
+// Reads the base table directly instead of v_transactions, so all DB fields are returned.
 export async function fetchTransactionDetail(
   client: SupabaseClient,
   id: number,
@@ -310,6 +312,15 @@ export async function fetchTransactionDetail(
     .maybeSingle();
   if (error) throw error;
   return data ?? null;
+}
+
+export async function setTransactionCategory(
+  client: SupabaseClient,
+  transactionId: number,
+  categoryId: number | null,
+): Promise<void> {
+  const { error } = await client.from('transactions').update({ category_id: categoryId }).eq('id', transactionId);
+  if (error) throw error;
 }
 
 export async function fetchTransactionFilterOptions(

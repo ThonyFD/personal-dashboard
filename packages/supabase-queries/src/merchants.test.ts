@@ -43,7 +43,7 @@ describe('own-account merchants', () => {
     expect(mapTransactionRow({ ...base, merchant_is_own_account: false }).merchant?.isOwnAccount).toBe(false);
   });
 
-  it('the alert path reads the own-account flag', async () => {
+  it('the alert path reads the effective category and own-account flag', async () => {
     let selected = '';
     const client = {
       from: () => ({
@@ -54,7 +54,7 @@ describe('own-account merchants', () => {
               maybeSingle: async () => ({
                 data: {
                   id: 5, amount: '300', txn_type: 'TRANSFER', txn_date: '2026-11-25', merchant_name: 'X',
-                  card_last4: null, merchant_category_id: null, merchant_is_own_account: true,
+                  card_last4: null, merchant_category_id: 2, category_id: 22, merchant_is_own_account: true,
                 },
                 error: null,
               }),
@@ -65,7 +65,11 @@ describe('own-account merchants', () => {
     } as unknown as SupabaseClient;
 
     const txn = await fetchAlertTransaction(client, 5);
-    expect(selected).toContain('merchant_is_own_account');
+    const columns = selected.split(', ');
+    expect(columns).toContain('category_id');
+    expect(columns).not.toContain('merchant_category_id');
+    expect(columns).toContain('merchant_is_own_account');
+    expect(txn?.categoryId).toBe(22);
     expect(txn?.isOwnAccount).toBe(true);
   });
 });

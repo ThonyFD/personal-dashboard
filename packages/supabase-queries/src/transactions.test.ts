@@ -9,6 +9,7 @@ import {
   isOwnAccountTransfer,
   isSpending,
   mapTransactionRow,
+  setTransactionCategory,
 } from './transactions.js';
 
 // Query builder stand-in: every call chains, awaiting it gives the rows.
@@ -36,6 +37,63 @@ const cafe = { merchant_name: 'CAFE', amount: 12, txn_type: 'PURCHASE', merchant
 const cafe2 = { merchant_name: 'CAFE', amount: 8, txn_type: 'PURCHASE', merchant_is_own_account: false };
 const friend = { merchant_name: 'FRIEND', amount: 40, txn_type: 'TRANSFER', merchant_is_own_account: false };
 const refund = { merchant_name: 'CAFE', amount: 5, txn_type: 'REFUND', merchant_is_own_account: false };
+
+describe('transaction category override', () => {
+  it('maps the raw override independently of the merchant category', () => {
+    const txn = mapTransactionRow({
+      id: 5,
+      merchant_normalized_name: 'TEST MERCHANT',
+      merchant_category_id: 2,
+      category_id: 9,
+      transaction_category_id: 9,
+    });
+
+    expect(txn.categoryOverrideId).toBe(9);
+    expect(txn.merchant?.categoryId).toBe(2);
+    expect(txn.merchant?.categoryRef?.id).toBe(9);
+  });
+
+  it('maps a missing override to null', () => {
+    expect(mapTransactionRow({ id: 5 }).categoryOverrideId).toBeNull();
+  });
+
+  it('selects the override in the paginated list', async () => {
+    const { client, selects } = rowsClient([{ id: 5, transaction_category_id: 9 }]);
+    const result = await fetchTransactionsPaginated(client);
+
+    expect(selects[0].split(', ').at(-1)).toBe('transaction_category_id');
+    expect(result.transactions[0].categoryOverrideId).toBe(9);
+  });
+});
+
+describe('setTransactionCategory', () => {
+  function updateClient(error: unknown = null) {
+    const calls: unknown[][] = [];
+    const client = {
+      from: (table: string) => ({
+        update: (values: unknown) => ({
+          eq: async (column: string, id: number) => {
+            calls.push([table, values, column, id]);
+            return { error };
+          },
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    return { client, calls };
+  }
+
+  it.each([9, null])('writes category_id %s to the requested transaction', async (categoryId) => {
+    const { client, calls } = updateClient();
+    await setTransactionCategory(client, 5, categoryId);
+    expect(calls).toEqual([['transactions', { category_id: categoryId }, 'id', 5]]);
+  });
+
+  it('throws the Supabase error', async () => {
+    const error = { code: '42501', message: 'permission denied' };
+    const { client } = updateClient(error);
+    await expect(setTransactionCategory(client, 5, 9)).rejects.toBe(error);
+  });
+});
 
 describe('isSpending', () => {
   it('counts debit types', () => {

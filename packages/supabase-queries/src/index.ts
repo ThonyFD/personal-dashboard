@@ -29,6 +29,7 @@ export {
   fetchTransactionsPaginated,
   fetchTransactionSummary,
   fetchTransactionDetail,
+  setTransactionCategory,
   fetchTransactionFilterOptions,
   exportTransactionsCSV,
   computeTopMerchant,

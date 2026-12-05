@@ -17,6 +17,7 @@ export interface Transaction {
   provider: string;
   card_last4: string | null;
   description: string | null;
+  categoryOverrideId: number | null;
   merchant?: {
     name: string;
     categoryId: number | null;
