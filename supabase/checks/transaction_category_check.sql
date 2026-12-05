@@ -125,6 +125,14 @@ BEGIN
     results := results || format(' month_13_rejected=%s', rejected_constraint = 'budgets_active_months_valid');
   END;
 
+  BEGIN
+    UPDATE public.budgets SET active_months = '{{11,12}}' WHERE category_id = navidad_cat_id;
+    results := results || ' nested_months_rejected=f';
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS rejected_constraint = CONSTRAINT_NAME;
+    results := results || format(' nested_months_rejected=%s', rejected_constraint = 'budgets_active_months_valid');
+  END;
+
   DELETE FROM public.categories WHERE id = navidad_cat_id;
   results := results || format(
     ' delete_category_clears_tag=%s',

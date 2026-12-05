@@ -22,6 +22,7 @@ ALTER TABLE public.budgets
     CONSTRAINT budgets_active_months_valid CHECK (
       active_months IS NULL OR (
         cardinality(active_months) > 0
+        AND array_ndims(active_months) = 1
         AND active_months <@ ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::smallint[]
       )
     );
