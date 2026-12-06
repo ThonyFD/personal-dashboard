@@ -1,12 +1,90 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { claimBudgetAlert, fetchBudgetAlertCandidates, fetchBudgetStatus, mapAlertSettings } from './budgets.js';
+import {
+  claimBudgetAlert,
+  createBudget,
+  fetchBudgetAlertCandidates,
+  fetchBudgets,
+  fetchBudgetStatus,
+  mapAlertSettings,
+  updateBudget,
+} from './budgets.js';
 
 const message = { rules: ['budget_ok' as const], title: 't', body: 'b' };
 
 function insertClient(error: unknown) {
   return { from: () => ({ insert: async () => ({ error }) }) } as unknown as SupabaseClient;
 }
+
+describe('budget active months', () => {
+  const input = { categoryId: 1, label: 'Test budget', emoji: '📅', monthlyLimit: 123 };
+  const row = { id: 3, category_id: 1, label: input.label, emoji: input.emoji, monthly_limit: 123, is_active: true };
+
+  it('fetches and maps seasonal and year-round budgets', async () => {
+    let selected = '';
+    const client = {
+      from: () => ({
+        select: (columns: string) => {
+          selected = columns;
+          return {
+            order: async () => ({
+              data: [{ ...row, active_months: [12] }, { ...row, id: 4, active_months: null }],
+              error: null,
+            }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const budgets = await fetchBudgets(client);
+    expect(selected.split(', ')).toContain('active_months');
+    expect(budgets.map((budget) => budget.activeMonths)).toEqual([[12], null]);
+  });
+
+  it.each([
+    { options: { activeMonths: [12] }, expected: [12] },
+    { options: {}, expected: null },
+  ])('inserts active_months with options $options', async ({ options, expected }) => {
+    let inserted: unknown;
+    const client = {
+      from: () => ({
+        insert: (values: unknown) => {
+          inserted = values;
+          return {
+            select: () => ({
+              single: async () => ({ data: { ...row, active_months: expected }, error: null }),
+            }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const budget = await createBudget(client, { ...input, ...options });
+    expect(inserted).toMatchObject({ active_months: expected });
+    expect(budget.activeMonths).toEqual(expected);
+  });
+
+  it.each([
+    { scenario: 'setting the schedule', patch: { activeMonths: [12] }, expected: { active_months: [12] } },
+    { scenario: 'clearing the schedule', patch: { activeMonths: null }, expected: { active_months: null } },
+    { scenario: 'leaving the schedule alone', patch: { isActive: false }, expected: { is_active: false } },
+  ])('writes the expected fields when $scenario', async ({ patch, expected }) => {
+    const calls: unknown[][] = [];
+    const client = {
+      from: (table: string) => ({
+        update: (values: unknown) => ({
+          eq: async (column: string, id: number) => {
+            calls.push([table, values, column, id]);
+            return { error: null };
+          },
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    await updateBudget(client, 3, patch);
+    expect(calls).toStrictEqual([['budgets', expected, 'id', 3]]);
+  });
+});
 
 describe('fetchBudgetStatus', () => {
   it('maps numeric strings from Postgres and passes the date', async () => {

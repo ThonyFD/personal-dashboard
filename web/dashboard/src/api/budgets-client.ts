@@ -8,7 +8,6 @@ import {
   updateAlertSettings as _updateAlertSettings,
   updateBudget as _updateBudget,
   type AlertSettings,
-  type Budget,
 } from '@personal-dashboard/supabase-queries';
 
 export type { AlertSettings, Budget, BudgetStatus } from '@personal-dashboard/supabase-queries';
@@ -18,12 +17,12 @@ export const fetchBudgetStatus = (asOf?: string) => _fetchBudgetStatus(supabase,
 
 export const fetchBudgets = () => _fetchBudgets(supabase);
 
-export const createBudget = (input: { categoryId: number; label: string; emoji: string; monthlyLimit: number }) =>
+export const createBudget = (input: Parameters<typeof _createBudget>[1]) =>
   _createBudget(supabase, input);
 
 export const updateBudget = (
   id: number,
-  patch: Partial<Pick<Budget, 'label' | 'emoji' | 'monthlyLimit' | 'isActive'>>,
+  patch: Parameters<typeof _updateBudget>[2],
 ) => _updateBudget(supabase, id, patch);
 
 export const deleteBudget = (id: number) => _deleteBudget(supabase, id);

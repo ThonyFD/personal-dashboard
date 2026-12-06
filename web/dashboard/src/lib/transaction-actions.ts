@@ -4,6 +4,10 @@
 
 export const MERCHANT_PARAM = 'merchant'
 
+export function inheritOptionLabel(merchantCategoryName: string | null): string {
+  return `Igual que el comercio (${merchantCategoryName ?? 'sin categoría'})`
+}
+
 /** The merchant id in a ?merchant= value, or null for anything else. */
 export function parseMerchantParam(value: string | null): number | null {
   if (!value || !/^\d+$/.test(value)) return null

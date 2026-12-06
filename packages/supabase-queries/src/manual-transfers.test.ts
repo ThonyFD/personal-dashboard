@@ -190,7 +190,7 @@ describe('budget alerts for manual entries', () => {
               maybeSingle: async () => ({
                 data: {
                   id: 900, amount: '25', txn_type: 'TRANSFER', txn_date: '2026-11-25', merchant_name: 'KG',
-                  card_last4: null, merchant_category_id: 22, merchant_is_own_account: false, provider: 'manual',
+                  card_last4: null, category_id: 22, merchant_is_own_account: false, provider: 'manual',
                 },
                 error: null,
               }),
@@ -202,7 +202,9 @@ describe('budget alerts for manual entries', () => {
 
     const txn = await fetchAlertTransaction(client, 900);
 
+    expect(selected.split(', ')).toContain('category_id');
     expect(selected).toContain('provider');
+    expect(txn?.categoryId).toBe(22);
     expect(txn?.isManual).toBe(true);
   });
 });
