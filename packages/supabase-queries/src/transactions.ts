@@ -165,6 +165,9 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   if (searchTerm) {
     query = query.or(`merchant_name.ilike.%${searchTerm}%,card_last4.ilike.%${searchTerm}%`);
   }
+  if (filters.excludeIncome) {
+    query = query.neq('txn_type', 'INCOME');
+  }
   if (filters.typeFilter && filters.typeFilter !== 'all') {
     query = query.eq('txn_type', filters.typeFilter);
   }
@@ -173,6 +176,11 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   }
   if (filters.providerFilter && filters.providerFilter !== 'all') {
     query = query.eq('provider', filters.providerFilter);
+  }
+  if (filters.categoryId === null) {
+    query = query.is('category_id', null);
+  } else if (filters.categoryId !== undefined) {
+    query = query.eq('category_id', filters.categoryId);
   }
   if (filters.merchantId != null) {
     query = query.eq('merchant_id', filters.merchantId);
@@ -284,8 +292,7 @@ export async function fetchTransactionSummary(
   );
 
   // The amount is what was spent: debit types minus refunds. Income and transfers
-  // between own accounts (card payments included) stay in the list and the count,
-  // not in the amount, so nothing is counted twice.
+  // between own accounts (card payments included) never contribute to this amount.
   let totalAmount = 0;
   for (const row of rows) {
     const amount = Number(row.amount) || 0;
@@ -327,8 +334,9 @@ export async function fetchTransactionFilterOptions(
   client: SupabaseClient,
   startDate?: string,
   endDate?: string,
+  filters: Pick<TransactionFilters, 'excludeIncome'> = {},
 ): Promise<{ types: string[]; channels: string[]; providers: string[] }> {
-  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', {}, startDate, endDate);
+  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', filters, startDate, endDate);
 
   const types = new Set<string>();
   const channels = new Set<string>();

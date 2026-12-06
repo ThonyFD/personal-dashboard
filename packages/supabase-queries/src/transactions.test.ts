@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   computeBusiestMerchant,
   computeTopMerchant,
   exportTransactionsCSV,
   fetchTransactionSummary,
+  fetchTransactionFilterOptions,
   fetchTransactionsPaginated,
   isOwnAccountTransfer,
   isSpending,
@@ -201,5 +202,64 @@ describe('merchant filter', () => {
     const { client, eqs } = eqClient();
     await fetchTransactionsPaginated(client, 1, 10, { searchTerm: 'x' });
     expect(eqs.some(([column]) => column === 'merchant_id')).toBe(false);
+  });
+});
+
+describe('income exclusion', () => {
+  it('excludes income in the list, summary, filter options and CSV queries', async () => {
+    const neq = vi.fn(() => builder);
+    const builder: any = new Proxy({}, {
+      get: (_target, prop) => {
+        if (prop === 'then') return (resolve: (v: unknown) => void) => resolve({ data: [], error: null, count: 0 });
+        return prop === 'neq' ? neq : () => builder;
+      },
+    });
+    const client = { from: () => builder } as unknown as SupabaseClient;
+    const filters = { excludeIncome: true };
+    for (const run of [
+      () => fetchTransactionsPaginated(client, 1, 10, filters),
+      () => fetchTransactionSummary(client, filters),
+      () => fetchTransactionFilterOptions(client, undefined, undefined, filters),
+      () => exportTransactionsCSV(client, undefined, undefined, filters),
+    ]) {
+      neq.mockClear();
+      await run();
+      expect(neq).toHaveBeenCalledTimes(1);
+      expect(neq).toHaveBeenCalledWith('txn_type', 'INCOME');
+    }
+    neq.mockClear();
+    await fetchTransactionsPaginated(client);
+    expect(neq).not.toHaveBeenCalled();
+  });
+});
+
+describe('category filter', () => {
+  it('applies the same category condition to the list, summary and CSV', async () => {
+    const eq = vi.fn(() => builder);
+    const is = vi.fn(() => builder);
+    const builder: any = new Proxy({}, {
+      get: (_target, prop) => {
+        if (prop === 'then') return (resolve: (v: unknown) => void) => resolve({ data: [], error: null, count: 0 });
+        if (prop === 'eq') return eq;
+        if (prop === 'is') return is;
+        return () => builder;
+      },
+    });
+    const client = { from: () => builder } as unknown as SupabaseClient;
+    for (const run of [
+      (categoryId?: number | null) => fetchTransactionsPaginated(client, 1, 10, { categoryId }),
+      (categoryId?: number | null) => fetchTransactionSummary(client, { categoryId }),
+      (categoryId?: number | null) => exportTransactionsCSV(client, undefined, undefined, { categoryId }),
+    ]) {
+      eq.mockClear();
+      is.mockClear();
+      await run();
+      expect(eq).not.toHaveBeenCalled();
+      expect(is).not.toHaveBeenCalled();
+      await run(42);
+      expect(eq).toHaveBeenCalledWith('category_id', 42);
+      await run(null);
+      expect(is).toHaveBeenCalledWith('category_id', null);
+    }
   });
 });
