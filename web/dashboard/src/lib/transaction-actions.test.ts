@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
   gmailMessageUrl,
+  inheritOptionLabel,
   merchantPagePath,
   merchantTransactionsPath,
   parseMerchantParam,
 } from './transaction-actions'
+
+describe('inheritOptionLabel', () => {
+  it('names the merchant category that will be inherited', () => {
+    expect(inheritOptionLabel('Shopping')).toBe('Igual que el comercio (Shopping)')
+  })
+
+  it('indicates when the merchant has no category to inherit', () => {
+    expect(inheritOptionLabel(null)).toBe('Igual que el comercio (sin categoría)')
+  })
+})
 
 describe('gmailMessageUrl', () => {
   it('opens the message in the signed-in Google account', () => {

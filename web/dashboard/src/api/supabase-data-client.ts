@@ -6,6 +6,7 @@ import {
   fetchTransactionsPaginated as _fetchTransactionsPaginated,
   fetchTransactionSummary as _fetchTransactionSummary,
   fetchTransactionDetail as _fetchTransactionDetail,
+  setTransactionCategory as _setTransactionCategory,
   fetchTransactionFilterOptions as _fetchTransactionFilterOptions,
   exportTransactionsCSV as _exportTransactionsCSV,
   recordManualTransfer as _recordManualTransfer,
@@ -131,6 +132,9 @@ export const fetchTransactionSummary = (
 
 export const fetchTransactionDetail = (id: number) =>
   _fetchTransactionDetail(supabase, id);
+
+export const setTransactionCategoryById = (transactionId: number, categoryId: number | null) =>
+  _setTransactionCategory(supabase, transactionId, categoryId);
 
 export const fetchTransactionFilterOptions = (startDate?: string, endDate?: string) =>
   _fetchTransactionFilterOptions(supabase, startDate, endDate);

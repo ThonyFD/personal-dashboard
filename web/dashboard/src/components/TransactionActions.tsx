@@ -6,11 +6,12 @@ import {
   fetchGmailMessageId,
   fetchMerchantById,
   markMerchantOwnAccountById,
+  setTransactionCategoryById,
   updateMerchantCategoryById,
 } from '../api/supabase-data-client'
 import { fetchCategories } from '../api/categories-client'
 import { useAuth } from '../contexts/AuthContext'
-import { gmailMessageUrl, merchantPagePath, merchantTransactionsPath } from '../lib/transaction-actions'
+import { gmailMessageUrl, inheritOptionLabel, merchantPagePath, merchantTransactionsPath } from '../lib/transaction-actions'
 import type { MerchantLinkState } from '../pages/Transactions'
 
 // Select value for "own account", as on the Merchants page: transfers between the
@@ -45,6 +46,14 @@ const primaryButtonStyle: CSSProperties = {
   backgroundColor: 'var(--c-primary)',
   color: 'var(--c-on-accent)',
   border: '1px solid var(--c-primary)',
+}
+
+const categorySelectStyle: CSSProperties = {
+  padding: '0.4rem 0.5rem',
+  border: '1px solid var(--c-hairline)',
+  borderRadius: '6px',
+  fontSize: '0.85rem',
+  minWidth: '170px',
 }
 
 function positiveId(value: unknown): number | null {
@@ -93,7 +102,7 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
     enabled: merchantId !== null,
   })
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories, isError: categoriesError, isPending: categoriesPending } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
     staleTime: 10 * 60 * 1000,
@@ -116,6 +125,11 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
     onSuccess: () => queryClient.invalidateQueries(),
   })
 
+  const transactionCategoryMutation = useMutation({
+    mutationFn: (categoryId: number | null) => setTransactionCategoryById(Number(detail.id), categoryId),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+
   const goTo = (path: string) => {
     onNavigate()
     // The name lets the Transactions filter chip show it before any row loads.
@@ -123,6 +137,18 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
   }
 
   const currentCategory = merchant ? (merchant.isOwnAccount ? OWN_ACCOUNT : merchant.categoryId) : null
+  const sortedCategories = [...(categories ?? [])].sort((a, b) => a.name.localeCompare(b.name))
+  const categoryOptions = sortedCategories.map((cat) => (
+    <option key={cat.id} value={cat.id}>
+      {cat.icon} {cat.name}
+    </option>
+  ))
+  const merchantCategoryName = categories?.find((cat) => cat.id === merchant?.categoryId)?.name ?? null
+  const categoryLoadStatus = categoriesError
+    ? 'No se pudieron cargar las categorías.'
+    : categoriesPending || categories === undefined
+      ? 'Cargando categorías…'
+      : null
 
   return (
     <div
@@ -170,28 +196,16 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
           <select
             id="txn-merchant-category"
             value={currentCategory ?? ''}
-            disabled={categoryMutation.isPending}
+            disabled={categoryLoadStatus !== null || categoryMutation.isPending}
             onChange={(e) => categoryMutation.mutate(Number(e.target.value))}
-            style={{
-              padding: '0.4rem 0.5rem',
-              border: '1px solid var(--c-hairline)',
-              borderRadius: '6px',
-              fontSize: '0.85rem',
-              minWidth: '170px',
-            }}
+            style={categorySelectStyle}
           >
             {currentCategory === null && (
               <option value="" disabled>
                 Sin categoría
               </option>
             )}
-            {[...categories]
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.icon} {cat.name}
-                </option>
-              ))}
+            {categoryOptions}
             <option value={OWN_ACCOUNT}>🔁 Cuenta propia</option>
           </select>
           <span role="status" style={{ fontSize: '0.78rem', color: categoryMutation.isError ? 'var(--c-negative)' : 'var(--c-muted)' }}>
@@ -200,8 +214,36 @@ export function TransactionActions({ detail, onNavigate }: TransactionActionsPro
               : categoryMutation.isError
                 ? 'No se pudo guardar.'
                 : categoryMutation.isSuccess
-                  ? 'Guardado. Aplica a todas sus transacciones.'
-                  : 'Aplica a todas sus transacciones.'}
+                  ? 'Guardado. Es la categoría por defecto de sus transacciones.'
+                  : 'Categoría por defecto de sus transacciones.'}
+          </span>
+        </div>
+      )}
+
+      {merchantId !== null && merchant && !merchant.isOwnAccount && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <label htmlFor="txn-own-category" style={{ color: 'var(--c-muted)', fontSize: '0.82rem' }}>
+            Categoría de esta transacción
+          </label>
+          <select
+            id="txn-own-category"
+            value={categoryLoadStatus ? '' : positiveId(detail.category_id) ?? ''}
+            disabled={categoryLoadStatus !== null || transactionCategoryMutation.isPending}
+            aria-describedby="txn-own-category-status"
+            onChange={(e) => transactionCategoryMutation.mutate(positiveId(e.target.value))}
+            style={categorySelectStyle}
+          >
+            <option value="">{categoryLoadStatus ? null : inheritOptionLabel(merchantCategoryName)}</option>
+            {categoryLoadStatus === null && categoryOptions}
+          </select>
+          <span id="txn-own-category-status" role="status" style={{ fontSize: '0.78rem', color: categoriesError || (!categoryLoadStatus && transactionCategoryMutation.isError) ? 'var(--c-negative)' : 'var(--c-muted)' }}>
+            {categoryLoadStatus ?? (transactionCategoryMutation.isPending
+              ? 'Guardando…'
+              : transactionCategoryMutation.isError
+                ? 'No se pudo guardar.'
+                : transactionCategoryMutation.isSuccess
+                  ? 'Guardado. Solo esta transacción.'
+                  : 'Solo esta transacción.')}
           </span>
         </div>
       )}

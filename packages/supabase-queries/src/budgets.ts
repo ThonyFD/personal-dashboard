@@ -9,13 +9,14 @@ export interface Budget {
   emoji: string;
   monthlyLimit: number;
   isActive: boolean;
+  activeMonths: number[] | null;
 }
 
 export interface AlertTransactionRow extends AlertTransaction {
   txnDate: string;
 }
 
-const BUDGET_COLUMNS = 'id, category_id, label, emoji, monthly_limit, is_active';
+const BUDGET_COLUMNS = 'id, category_id, label, emoji, monthly_limit, is_active, active_months';
 
 function mapBudget(r: any): Budget {
   return {
@@ -25,6 +26,7 @@ function mapBudget(r: any): Budget {
     emoji: r.emoji,
     monthlyLimit: Number(r.monthly_limit),
     isActive: r.is_active,
+    activeMonths: r.active_months ?? null,
   };
 }
 
@@ -59,7 +61,7 @@ export async function fetchBudgets(client: SupabaseClient): Promise<Budget[]> {
 
 export async function createBudget(
   client: SupabaseClient,
-  input: { categoryId: number; label: string; emoji: string; monthlyLimit: number },
+  input: { categoryId: number; label: string; emoji: string; monthlyLimit: number; activeMonths?: number[] | null },
 ): Promise<Budget> {
   const { data, error } = await client
     .from('budgets')
@@ -68,6 +70,7 @@ export async function createBudget(
       label: input.label,
       emoji: input.emoji,
       monthly_limit: input.monthlyLimit,
+      active_months: input.activeMonths ?? null,
     })
     .select(BUDGET_COLUMNS)
     .single();
@@ -78,13 +81,14 @@ export async function createBudget(
 export async function updateBudget(
   client: SupabaseClient,
   id: number,
-  patch: Partial<Pick<Budget, 'label' | 'emoji' | 'monthlyLimit' | 'isActive'>>,
+  patch: Partial<Pick<Budget, 'label' | 'emoji' | 'monthlyLimit' | 'isActive' | 'activeMonths'>>,
 ): Promise<void> {
   const row: Record<string, unknown> = {};
   if (patch.label !== undefined) row.label = patch.label;
   if (patch.emoji !== undefined) row.emoji = patch.emoji;
   if (patch.monthlyLimit !== undefined) row.monthly_limit = patch.monthlyLimit;
   if (patch.isActive !== undefined) row.is_active = patch.isActive;
+  if (patch.activeMonths !== undefined) row.active_months = patch.activeMonths;
 
   const { error } = await client.from('budgets').update(row).eq('id', id);
   if (error) throw error;
@@ -126,14 +130,14 @@ export async function updateAlertSettings(client: SupabaseClient, patch: Partial
   if (error) throw error;
 }
 
-/** Transaction with its merchant's category, as the alert rules need it. */
+/** Transaction with its effective category. */
 export async function fetchAlertTransaction(
   client: SupabaseClient,
   id: number,
 ): Promise<AlertTransactionRow | null> {
   const { data, error } = await client
     .from('v_transactions')
-    .select('id, amount, txn_type, txn_date, merchant_name, card_last4, merchant_category_id, merchant_is_own_account, provider')
+    .select('id, amount, txn_type, txn_date, merchant_name, card_last4, category_id, merchant_is_own_account, provider')
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
@@ -146,7 +150,7 @@ export async function fetchAlertTransaction(
     txnDate: String(r.txn_date),
     merchantName: r.merchant_name ?? null,
     cardLast4: r.card_last4 ?? null,
-    categoryId: r.merchant_category_id == null ? null : Number(r.merchant_category_id),
+    categoryId: r.category_id == null ? null : Number(r.category_id),
     isOwnAccount: r.merchant_is_own_account === true,
     isManual: isManualTransaction(r.provider),
   };
