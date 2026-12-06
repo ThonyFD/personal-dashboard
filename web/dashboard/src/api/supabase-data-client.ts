@@ -136,8 +136,11 @@ export const fetchTransactionDetail = (id: number) =>
 export const setTransactionCategoryById = (transactionId: number, categoryId: number | null) =>
   _setTransactionCategory(supabase, transactionId, categoryId);
 
-export const fetchTransactionFilterOptions = (startDate?: string, endDate?: string) =>
-  _fetchTransactionFilterOptions(supabase, startDate, endDate);
+export const fetchTransactionFilterOptions = (
+  startDate?: string,
+  endDate?: string,
+  filters?: Pick<import('@personal-dashboard/supabase-queries').TransactionFilters, 'excludeIncome'>,
+) => _fetchTransactionFilterOptions(supabase, startDate, endDate, filters);
 
 export const exportTransactionsCSV = (
   startDate?: string,

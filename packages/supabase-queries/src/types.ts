@@ -36,6 +36,9 @@ export interface Transaction {
 export interface TransactionFilters {
   searchTerm?: string;
   typeFilter?: string;
+  excludeIncome?: boolean;
+  /** Undefined for all categories; null for uncategorized transactions. */
+  categoryId?: number | null;
   channelFilter?: string;
   providerFilter?: string;
   /** Exact merchants.id, e.g. from a click on the Merchants table. */

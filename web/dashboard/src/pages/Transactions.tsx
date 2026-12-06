@@ -1,37 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { format, parse, startOfMonth } from 'date-fns'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import {
-  createMonthlyIncome,
   exportTransactionsCSV,
-  fetchMonthlyIncomesInRange,
   fetchTransactionFilterOptions,
   fetchTransactionSummary,
   fetchTransactionsPaginated,
 } from '../api/supabase-data-client'
+import { fetchCategories } from '../api/categories-client'
 import { formatCurrency, formatSignedAmount, amountColor } from '../utils/format'
 import { TransactionDetailModal } from '../components/TransactionDetailModal'
 import { ManualTransferForm } from '../components/ManualTransferForm'
 import { MERCHANT_PARAM, parseMerchantParam } from '../lib/transaction-actions'
 
-const DEFAULT_INCOME_PERIOD = format(new Date(), 'yyyy-MM')
 const DEFAULT_START_DATE = format(startOfMonth(new Date()), 'yyyy-MM-dd')
 const DEFAULT_END_DATE = format(new Date(), 'yyyy-MM-dd')
-
-interface IncomeFormState {
-  period: string
-  source: string
-  amount: string
-  notes: string
-}
-
-const INITIAL_INCOME_FORM: IncomeFormState = {
-  period: DEFAULT_INCOME_PERIOD,
-  source: '',
-  amount: '',
-  notes: '',
-}
 
 /** Router state the Merchants table sends with its link, for the filter chip. */
 export interface MerchantLinkState {
@@ -39,13 +23,13 @@ export interface MerchantLinkState {
 }
 
 export default function Transactions() {
-  const queryClient = useQueryClient()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   // `?merchant=<id>`: a positive integer, anything else means no merchant filter.
   const merchantId = parseMerchantParam(searchParams.get(MERCHANT_PARAM)) ?? undefined
   const merchantName = (location.state as MerchantLinkState | null)?.merchantName
   const [searchTerm, setSearchTerm] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [channelFilter, setChannelFilter] = useState<string>('all')
   const [providerFilter, setProviderFilter] = useState<string>('all')
@@ -55,11 +39,7 @@ export default function Transactions() {
   const [endDate, setEndDate] = useState(DEFAULT_END_DATE)
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
-  const [showIncomeForm, setShowIncomeForm] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
-  const [incomeForm, setIncomeForm] = useState<IncomeFormState>(INITIAL_INCOME_FORM)
-  const [incomeFeedback, setIncomeFeedback] = useState<string | null>(null)
-  const [incomeError, setIncomeError] = useState<string | null>(null)
   const [selectedTxnId, setSelectedTxnId] = useState<number | null>(null)
   const [showTransferForm, setShowTransferForm] = useState(false)
   const [transferFeedback, setTransferFeedback] = useState<string | null>(null)
@@ -70,11 +50,13 @@ export default function Transactions() {
     () => ({
       searchTerm: deferredSearchTerm,
       typeFilter,
+      categoryId: categoryFilter === 'all' ? undefined : categoryFilter === 'uncategorized' ? null : Number(categoryFilter),
       channelFilter,
       providerFilter,
       merchantId,
+      excludeIncome: true,
     }),
-    [deferredSearchTerm, typeFilter, channelFilter, providerFilter, merchantId]
+    [deferredSearchTerm, categoryFilter, typeFilter, channelFilter, providerFilter, merchantId]
   )
 
   // A merchant picked while the page is already open ("Ver sus transacciones" in a
@@ -103,41 +85,15 @@ export default function Transactions() {
     placeholderData: previousData => previousData,
   })
 
+  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: fetchCategories })
+
   const { data: filterOptions } = useQuery({
-    queryKey: ['transaction-filter-options', startDate, endDate],
-    queryFn: () => fetchTransactionFilterOptions(startDate, endDate),
+    queryKey: ['transaction-filter-options', startDate, endDate, { excludeIncome: true }],
+    queryFn: () => fetchTransactionFilterOptions(startDate, endDate, { excludeIncome: true }),
     staleTime: 10 * 60 * 1000,
   })
 
-  const {
-    data: monthlyIncomes,
-    isFetching: isMonthlyIncomesFetching,
-  } = useQuery({
-    queryKey: ['monthly-incomes-range', startDate, endDate],
-    queryFn: () => fetchMonthlyIncomesInRange(startDate, endDate),
-    staleTime: 60 * 1000,
-  })
-
-  const createIncomeMutation = useMutation({
-    mutationFn: createMonthlyIncome,
-    onSuccess: (_id, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['monthly-incomes-range'] })
-      setIncomeFeedback(
-        `Ingreso guardado para ${String(variables.month).padStart(2, '0')}/${variables.year}.`
-      )
-      setIncomeError(null)
-      setIncomeForm(INITIAL_INCOME_FORM)
-      setShowIncomeForm(false)
-    },
-    onError: (mutationError: Error) => {
-      setIncomeFeedback(null)
-      setIncomeError(mutationError.message || 'No se pudo guardar el ingreso.')
-    },
-  })
-
   const transactions = paginatedData?.transactions ?? []
-  const visibleMonthlyIncomes = monthlyIncomes ?? []
-  const monthlyIncomeTotal = visibleMonthlyIncomes.reduce((sum, income) => sum + income.amount, 0)
   const totalCount = paginatedData?.totalCount ?? 0
   const totalPages = paginatedData?.totalPages ?? 0
 
@@ -164,29 +120,6 @@ export default function Transactions() {
     } finally {
       setIsExporting(false)
     }
-  }
-
-  const handleIncomeSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-
-    const source = incomeForm.source.trim()
-    const amount = Number(incomeForm.amount)
-
-    if (!source || !Number.isFinite(amount) || amount <= 0) {
-      setIncomeError('Completa una fuente y un monto válido.')
-      setIncomeFeedback(null)
-      return
-    }
-
-    const [year, month] = incomeForm.period.split('-').map(Number)
-
-    await createIncomeMutation.mutateAsync({
-      year,
-      month,
-      source,
-      amount,
-      notes: incomeForm.notes.trim() || undefined,
-    })
   }
 
   const handleStartDateChange = (nextStartDate: string) => {
@@ -230,25 +163,6 @@ export default function Transactions() {
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             onClick={() => {
-              setShowIncomeForm(current => !current)
-              setIncomeError(null)
-              setIncomeFeedback(null)
-            }}
-            style={{
-              padding: '0.5rem 1rem',
-              cursor: 'pointer',
-              backgroundColor: showIncomeForm ? 'var(--c-muted)' : 'var(--c-primary)',
-              color: 'var(--c-on-accent)',
-              border: 'none',
-              borderRadius: '4px',
-              fontSize: '0.9rem',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {showIncomeForm ? 'Cerrar ingreso' : 'Registrar ingreso'}
-          </button>
-          <button
-            onClick={() => {
               setShowTransferForm(current => !current)
               setTransferFeedback(null)
             }}
@@ -282,131 +196,6 @@ export default function Transactions() {
             {isExporting ? 'Exporting...' : 'Export CSV'}
           </button>
         </div>
-      </div>
-
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1.1rem', fontFamily: 'var(--f-heading)' }}>Registrar ingreso manual</h2>
-            <div style={{ color: 'var(--c-text-2)', fontSize: '0.85rem', marginTop: '0.35rem' }}>
-              Guarda el ingreso en la base de datos para el mes que selecciones.
-            </div>
-          </div>
-          {!showIncomeForm && incomeFeedback && (
-            <div style={{ color: 'var(--c-green)', fontSize: '0.85rem', fontWeight: 500 }}>
-              {incomeFeedback}
-            </div>
-          )}
-        </div>
-
-        {showIncomeForm && (
-          <form onSubmit={handleIncomeSubmit} style={{ marginTop: '1rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '0.9rem' }}>
-                  Mes
-                </label>
-                <input
-                  type="month"
-                  value={incomeForm.period}
-                  onChange={(e) => setIncomeForm(current => ({ ...current, period: e.target.value }))}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--c-hairline)', borderRadius: '4px', fontSize: '0.9rem' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '0.9rem' }}>
-                  Fuente
-                </label>
-                <input
-                  type="text"
-                  placeholder="Salario, freelance, bono..."
-                  value={incomeForm.source}
-                  onChange={(e) => setIncomeForm(current => ({ ...current, source: e.target.value }))}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--c-hairline)', borderRadius: '4px', fontSize: '0.9rem' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '0.9rem' }}>
-                  Monto
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="0.00"
-                  value={incomeForm.amount}
-                  onChange={(e) => setIncomeForm(current => ({ ...current, amount: e.target.value }))}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--c-hairline)', borderRadius: '4px', fontSize: '0.9rem' }}
-                  required
-                />
-              </div>
-
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '0.9rem' }}>
-                  Notas
-                </label>
-                <input
-                  type="text"
-                  placeholder="Opcional"
-                  value={incomeForm.notes}
-                  onChange={(e) => setIncomeForm(current => ({ ...current, notes: e.target.value }))}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--c-hairline)', borderRadius: '4px', fontSize: '0.9rem' }}
-                />
-              </div>
-            </div>
-
-            {(incomeError || incomeFeedback) && (
-              <div style={{
-                marginTop: '0.75rem',
-                color: incomeError ? 'var(--c-negative)' : 'var(--c-green)',
-                fontSize: '0.85rem',
-              }}>
-                {incomeError ?? incomeFeedback}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-              <button
-                type="submit"
-                disabled={createIncomeMutation.isPending}
-                style={{
-                  padding: '0.5rem 1rem',
-                  cursor: createIncomeMutation.isPending ? 'not-allowed' : 'pointer',
-                  backgroundColor: createIncomeMutation.isPending ? 'var(--c-muted)' : 'var(--c-primary)',
-                  color: 'var(--c-on-accent)',
-                  border: 'none',
-                  borderRadius: '4px',
-                  fontSize: '0.9rem',
-                }}
-              >
-                {createIncomeMutation.isPending ? 'Guardando...' : 'Guardar ingreso'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowIncomeForm(false)
-                  setIncomeError(null)
-                  setIncomeFeedback(null)
-                }}
-                style={{
-                  padding: '0.5rem 1rem',
-                  cursor: 'pointer',
-                  backgroundColor: 'var(--c-surface)',
-                  color: 'var(--c-text-2)',
-                  border: '1px solid var(--c-hairline)',
-                  borderRadius: '4px',
-                  fontSize: '0.9rem',
-                }}
-              >
-                Cancelar
-              </button>
-            </div>
-          </form>
-        )}
       </div>
 
       {(showTransferForm || transferFeedback) && (
@@ -516,6 +305,27 @@ export default function Transactions() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
             <div>
+              <label htmlFor="transaction-category" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500, fontSize: '0.9rem' }}>
+                Category
+              </label>
+              <select
+                id="transaction-category"
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value)
+                  setCurrentPage(1)
+                }}
+                style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--c-hairline)', borderRadius: '4px', fontSize: '0.9rem' }}
+              >
+                <option value="all">All Categories</option>
+                <option value="uncategorized">Uncategorized</option>
+                {(categories ?? []).map(category => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: '500', fontSize: '0.9rem' }}>
                 Type
               </label>
@@ -577,56 +387,10 @@ export default function Transactions() {
         </div>
 
         <div style={{ marginTop: '0.75rem', color: 'var(--c-text-2)', fontSize: '0.85rem', textAlign: 'center' }}>
-          {isFetching || isSummaryFetching || isMonthlyIncomesFetching
+          {isFetching || isSummaryFetching
             ? 'Updating filtered results...'
-            : `Showing ${transactions.length} of ${totalCount} transactions and ${visibleMonthlyIncomes.length} manual incomes from ${startDate || 'the beginning'} to ${endDate}`}
+            : `Showing ${transactions.length} of ${totalCount} transactions from ${startDate || 'the beginning'} to ${endDate}`}
         </div>
-      </div>
-
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-          <div>
-            <h2 style={{ margin: 0 }}>Ingresos manuales</h2>
-            <div style={{ fontSize: '0.85rem', color: 'var(--c-text-2)', marginTop: '0.35rem' }}>
-              Los ingresos cargados en `monthly_incomes` se muestran aquí para el rango activo.
-            </div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--c-text-2)' }}>Total ingresos</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--c-green)' }}>
-              $ {formatCurrency(monthlyIncomeTotal)}
-            </div>
-          </div>
-        </div>
-
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Period</th>
-              <th>Source</th>
-              <th>Amount</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleMonthlyIncomes.length === 0 ? (
-              <tr>
-                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--c-text-2)', padding: '1rem' }}>
-                  No manual incomes found for the current date range.
-                </td>
-              </tr>
-            ) : (
-              visibleMonthlyIncomes.map((income) => (
-                <tr key={income.id}>
-                  <td>{format(new Date(income.year, income.month - 1, 1), 'MMM yyyy')}</td>
-                  <td>{income.source}</td>
-                  <td style={{ fontWeight: 'bold', color: 'var(--c-green)' }}>$ {formatCurrency(income.amount)}</td>
-                  <td>{income.notes || '-'}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
       </div>
 
       <div className="card">
