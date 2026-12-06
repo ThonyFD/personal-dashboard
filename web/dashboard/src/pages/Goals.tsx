@@ -116,7 +116,7 @@ export default function Goals() {
             const debtPayments = transactions.filter(txn => {
               const txnDate = parseISO(txn.txn_date)
               return txn.txn_type === 'PAYMENT' &&
-                     txn.merchant?.categoryId === goal.categoryId &&
+                     txn.merchant?.categoryRef?.id === goal.categoryId &&
                      isAfter(txnDate, startDate) &&
                      isBefore(txnDate, new Date())
             })
@@ -130,7 +130,7 @@ export default function Goals() {
             const categoryExpenses = transactions.filter(txn => {
               const txnDate = parseISO(txn.txn_date)
               return txn.txn_type === 'PURCHASE' &&
-                     txn.merchant?.categoryId === goal.categoryId &&
+                     txn.merchant?.categoryRef?.id === goal.categoryId &&
                      isAfter(txnDate, startDate) &&
                      isBefore(txnDate, new Date())
             })
@@ -203,7 +203,7 @@ export default function Goals() {
             const debtTxns = transactions.filter(txn => {
               const txnDate = parseISO(txn.txn_date)
               return txn.txn_type === 'PAYMENT' &&
-                     txn.merchant?.categoryId === selectedGoal.categoryId &&
+                     txn.merchant?.categoryRef?.id === selectedGoal.categoryId &&
                      txnDate >= monthStart && txnDate <= monthEnd
             })
             monthlyProgress = debtTxns.reduce((sum, txn) => sum + txn.amount, 0)
@@ -215,7 +215,7 @@ export default function Goals() {
             const expenseTxns = transactions.filter(txn => {
               const txnDate = parseISO(txn.txn_date)
               return txn.txn_type === 'PURCHASE' &&
-                     txn.merchant?.categoryId === selectedGoal.categoryId &&
+                     txn.merchant?.categoryRef?.id === selectedGoal.categoryId &&
                      txnDate >= monthStart && txnDate <= monthEnd
             })
             monthlyProgress = expenseTxns.reduce((sum, txn) => sum + txn.amount, 0)

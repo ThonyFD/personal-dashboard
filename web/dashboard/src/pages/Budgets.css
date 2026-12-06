@@ -79,6 +79,36 @@
   accent-color: var(--c-green);
 }
 
+.budgets-season-fields {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin-inline: 0;
+}
+
+.budgets-season-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.budgets-season-options .budgets-check {
+  margin-bottom: 0;
+}
+
+.budgets-season-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.budgets-season-error {
+  margin: 0.4rem 0 0;
+  color: var(--c-negative);
+  font-size: 0.8rem;
+}
+
 /* ─── Buttons ────────────────────────────────────────────────────── */
 .budgets-btn {
   display: inline-flex;
@@ -153,6 +183,16 @@
   background: color-mix(in srgb, var(--c-negative) 8%, transparent);
 }
 
+.budgets-season-month {
+  padding: 0;
+}
+
+.budgets-season-month[aria-pressed="true"] {
+  border-color: var(--c-primary);
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-primary) 16%, var(--c-surface-2));
+}
+
 /* ─── Budget cards ───────────────────────────────────────────────── */
 .budgets-grid {
   display: grid;
@@ -186,6 +226,17 @@
   margin-top: 0.15rem;
   font-size: 0.8rem;
   color: var(--c-text-3);
+}
+
+.budget-season-tag {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--c-surface-2));
+  color: var(--c-text);
+  font-size: 0.75rem;
 }
 
 .budget-pill {
@@ -254,7 +305,7 @@
   font-size: 0.88rem;
 }
 
-.budgets-paused-row {
+.budgets-list-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -264,12 +315,18 @@
   border-top: 1px solid var(--c-hairline);
 }
 
-.budgets-paused-row:last-child {
+.budgets-list-row:last-child {
   padding-bottom: 0;
 }
 
-.budgets-paused-row > span:first-child {
+.budgets-list-row > div:first-child {
   color: var(--c-text-2);
+}
+
+.budgets-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .budgets-alert-fields {

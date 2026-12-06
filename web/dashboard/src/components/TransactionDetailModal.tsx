@@ -65,7 +65,7 @@ export function TransactionDetailModal({ transactionId, onClose }: TransactionDe
   if (transactionId === null) return null
 
   const txnType = (data?.txn_type as string) ?? ''
-  const entries = data ? Object.entries(data) : []
+  const entries = data ? Object.entries(data).filter(([key]) => key !== 'category_id') : []
 
   return (
     <div

@@ -74,6 +74,29 @@ const CARD_PAYMENT_HTML = `
   </ul>
 </td>`;
 
+// "Pago de servicio" alert (December 2026). The legal footer mentions
+// "números de tarjetas de crédito", which used to make the parser read the
+// whole email as a credit card payment.
+const SERVICE_PAYMENT_HTML = `
+<td><strong>Pago de servicio exitoso</strong></td>
+<td>Hola JUAN,</td>
+<td>
+    Banistmo le informa que su <strong>pago </strong>al servicio <strong>Municipio De Panama Placa</strong>,
+    a través de la <strong>Banistmo App Personas</strong>, fue realizada con éxito.
+</td>
+<td>La información relacionada con esta transacción es:
+  <ul>
+    <li><strong>Número de comprobante: </strong>58081797</li>
+    <li><strong>Fecha y hora de la transacción: </strong>01-dic-2026 a las 12:35 pm</li>
+    <li><strong>Cuenta de retiro: </strong>******4321</li>
+    <li><strong>Referencia: </strong>CX7192</li>
+    <li><strong>Monto: </strong>USD 28.00</li>
+    <li><strong>Comentario personal: </strong>NA</li>
+  </ul>
+</td>
+<td>Banistmo nunca enviará correos electrónicos solicitando confirmar, validar o actualizar información
+confidencial relacionada con sus cuentas, claves de acceso, PIN, números de tarjetas de crédito, ni de débito.</td>`;
+
 const LOGIN_HTML = `
 <td><strong>Reporte - Inicio de sesión</strong></td>
 <td>Estimado(a) JUAN PEREZ, Le reportamos el inicio de sesión en el dispositivo Samsung SM-S928B,
@@ -126,6 +149,25 @@ describe('BanistmoParser', () => {
       merchant: 'Pago Tarjeta *2627',
       referenceNumber: '57068049',
     });
+  });
+
+  it('parses a service payment as a purchase from the account, not a card payment', () => {
+    const txn = parser.parse(SERVICE_PAYMENT_HTML, message());
+    expect(txn).toMatchObject({
+      type: 'purchase',
+      channel: 'bank_transfer',
+      amount: 28,
+      merchant: 'Municipio De Panama Placa',
+      accountLast4: '4321',
+      referenceNumber: '58081797',
+    });
+    expect(txn?.cardLast4).toBeUndefined();
+  });
+
+  it('still reads a credit card payment when the legal footer is present', () => {
+    const footer = '<td>Banistmo nunca enviará correos solicitando números de tarjetas de crédito, ni de débito.</td>';
+    const txn = parser.parse(CARD_PAYMENT_HTML + footer, message());
+    expect(txn).toMatchObject({ type: 'payment', merchant: 'Pago Tarjeta *2627' });
   });
 
   it('ignores login alerts', () => {

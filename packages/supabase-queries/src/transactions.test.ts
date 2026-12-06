@@ -1,14 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   computeBusiestMerchant,
   computeTopMerchant,
   exportTransactionsCSV,
   fetchTransactionSummary,
+  fetchTransactionFilterOptions,
   fetchTransactionsPaginated,
   isOwnAccountTransfer,
   isSpending,
   mapTransactionRow,
+  setTransactionCategory,
 } from './transactions.js';
 
 // Query builder stand-in: every call chains, awaiting it gives the rows.
@@ -36,6 +38,63 @@ const cafe = { merchant_name: 'CAFE', amount: 12, txn_type: 'PURCHASE', merchant
 const cafe2 = { merchant_name: 'CAFE', amount: 8, txn_type: 'PURCHASE', merchant_is_own_account: false };
 const friend = { merchant_name: 'FRIEND', amount: 40, txn_type: 'TRANSFER', merchant_is_own_account: false };
 const refund = { merchant_name: 'CAFE', amount: 5, txn_type: 'REFUND', merchant_is_own_account: false };
+
+describe('transaction category override', () => {
+  it('maps the raw override independently of the merchant category', () => {
+    const txn = mapTransactionRow({
+      id: 5,
+      merchant_normalized_name: 'TEST MERCHANT',
+      merchant_category_id: 2,
+      category_id: 9,
+      transaction_category_id: 9,
+    });
+
+    expect(txn.categoryOverrideId).toBe(9);
+    expect(txn.merchant?.categoryId).toBe(2);
+    expect(txn.merchant?.categoryRef?.id).toBe(9);
+  });
+
+  it('maps a missing override to null', () => {
+    expect(mapTransactionRow({ id: 5 }).categoryOverrideId).toBeNull();
+  });
+
+  it('selects the override in the paginated list', async () => {
+    const { client, selects } = rowsClient([{ id: 5, transaction_category_id: 9 }]);
+    const result = await fetchTransactionsPaginated(client);
+
+    expect(selects[0].split(', ').at(-1)).toBe('transaction_category_id');
+    expect(result.transactions[0].categoryOverrideId).toBe(9);
+  });
+});
+
+describe('setTransactionCategory', () => {
+  function updateClient(error: unknown = null) {
+    const calls: unknown[][] = [];
+    const client = {
+      from: (table: string) => ({
+        update: (values: unknown) => ({
+          eq: async (column: string, id: number) => {
+            calls.push([table, values, column, id]);
+            return { error };
+          },
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    return { client, calls };
+  }
+
+  it.each([9, null])('writes category_id %s to the requested transaction', async (categoryId) => {
+    const { client, calls } = updateClient();
+    await setTransactionCategory(client, 5, categoryId);
+    expect(calls).toEqual([['transactions', { category_id: categoryId }, 'id', 5]]);
+  });
+
+  it('throws the Supabase error', async () => {
+    const error = { code: '42501', message: 'permission denied' };
+    const { client } = updateClient(error);
+    await expect(setTransactionCategory(client, 5, 9)).rejects.toBe(error);
+  });
+});
 
 describe('isSpending', () => {
   it('counts debit types', () => {
@@ -143,5 +202,64 @@ describe('merchant filter', () => {
     const { client, eqs } = eqClient();
     await fetchTransactionsPaginated(client, 1, 10, { searchTerm: 'x' });
     expect(eqs.some(([column]) => column === 'merchant_id')).toBe(false);
+  });
+});
+
+describe('income exclusion', () => {
+  it('excludes income in the list, summary, filter options and CSV queries', async () => {
+    const neq = vi.fn(() => builder);
+    const builder: any = new Proxy({}, {
+      get: (_target, prop) => {
+        if (prop === 'then') return (resolve: (v: unknown) => void) => resolve({ data: [], error: null, count: 0 });
+        return prop === 'neq' ? neq : () => builder;
+      },
+    });
+    const client = { from: () => builder } as unknown as SupabaseClient;
+    const filters = { excludeIncome: true };
+    for (const run of [
+      () => fetchTransactionsPaginated(client, 1, 10, filters),
+      () => fetchTransactionSummary(client, filters),
+      () => fetchTransactionFilterOptions(client, undefined, undefined, filters),
+      () => exportTransactionsCSV(client, undefined, undefined, filters),
+    ]) {
+      neq.mockClear();
+      await run();
+      expect(neq).toHaveBeenCalledTimes(1);
+      expect(neq).toHaveBeenCalledWith('txn_type', 'INCOME');
+    }
+    neq.mockClear();
+    await fetchTransactionsPaginated(client);
+    expect(neq).not.toHaveBeenCalled();
+  });
+});
+
+describe('category filter', () => {
+  it('applies the same category condition to the list, summary and CSV', async () => {
+    const eq = vi.fn(() => builder);
+    const is = vi.fn(() => builder);
+    const builder: any = new Proxy({}, {
+      get: (_target, prop) => {
+        if (prop === 'then') return (resolve: (v: unknown) => void) => resolve({ data: [], error: null, count: 0 });
+        if (prop === 'eq') return eq;
+        if (prop === 'is') return is;
+        return () => builder;
+      },
+    });
+    const client = { from: () => builder } as unknown as SupabaseClient;
+    for (const run of [
+      (categoryId?: number | null) => fetchTransactionsPaginated(client, 1, 10, { categoryId }),
+      (categoryId?: number | null) => fetchTransactionSummary(client, { categoryId }),
+      (categoryId?: number | null) => exportTransactionsCSV(client, undefined, undefined, { categoryId }),
+    ]) {
+      eq.mockClear();
+      is.mockClear();
+      await run();
+      expect(eq).not.toHaveBeenCalled();
+      expect(is).not.toHaveBeenCalled();
+      await run(42);
+      expect(eq).toHaveBeenCalledWith('category_id', 42);
+      await run(null);
+      expect(is).toHaveBeenCalledWith('category_id', null);
+    }
   });
 });

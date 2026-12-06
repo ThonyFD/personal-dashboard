@@ -29,6 +29,7 @@ export {
   fetchTransactionsPaginated,
   fetchTransactionSummary,
   fetchTransactionDetail,
+  setTransactionCategory,
   fetchTransactionFilterOptions,
   exportTransactionsCSV,
   computeTopMerchant,
@@ -88,6 +89,10 @@ export {
   deleteManualTransaction,
   toggleManualTransactionPaid,
 } from './monthly.js';
+export type { NewManualTransaction } from './monthly.js';
+
+export type { LateFeeAlert, SetLateFeeInput, SetLateFeeResult } from './late-fee.js';
+export { getLateFeeAlerts, lateFeeLabel, setLateFee } from './late-fee.js';
 
 export {
   ALL_DAYS_MASK,

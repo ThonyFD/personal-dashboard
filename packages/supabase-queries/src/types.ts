@@ -17,6 +17,7 @@ export interface Transaction {
   provider: string;
   card_last4: string | null;
   description: string | null;
+  categoryOverrideId: number | null;
   merchant?: {
     name: string;
     categoryId: number | null;
@@ -35,6 +36,9 @@ export interface Transaction {
 export interface TransactionFilters {
   searchTerm?: string;
   typeFilter?: string;
+  excludeIncome?: boolean;
+  /** Undefined for all categories; null for uncategorized transactions. */
+  categoryId?: number | null;
   channelFilter?: string;
   providerFilter?: string;
   /** Exact merchants.id, e.g. from a click on the Merchants table. */
@@ -118,6 +122,10 @@ export interface ManualTransaction {
   notes?: string;
   merchantId?: number;
   categoryId?: number;
+  /** "Genera recargo": gets the late-fee push and banner. */
+  lateFee: boolean;
+  /** Days before the due date the late-fee alert starts (1 to 31). */
+  alertDaysBefore: number;
 }
 
 export interface PendingPayment {

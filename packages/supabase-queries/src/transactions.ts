@@ -114,6 +114,7 @@ const V_TXN_SELECT = [
   'category_id', 'category_name', 'category_icon', 'category_color',
   'email_sender', 'email_subject', 'email_received_at',
   'merchant_is_own_account',
+  'transaction_category_id',
 ].join(', ');
 
 export function mapTransactionRow(row: any): Transaction {
@@ -129,6 +130,7 @@ export function mapTransactionRow(row: any): Transaction {
     provider: row.provider,
     card_last4: row.card_last4,
     description: row.description,
+    categoryOverrideId: row.transaction_category_id ?? null,
     merchant: row.merchant_normalized_name
       ? {
           name: row.merchant_normalized_name,
@@ -163,6 +165,9 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   if (searchTerm) {
     query = query.or(`merchant_name.ilike.%${searchTerm}%,card_last4.ilike.%${searchTerm}%`);
   }
+  if (filters.excludeIncome) {
+    query = query.neq('txn_type', 'INCOME');
+  }
   if (filters.typeFilter && filters.typeFilter !== 'all') {
     query = query.eq('txn_type', filters.typeFilter);
   }
@@ -171,6 +176,11 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   }
   if (filters.providerFilter && filters.providerFilter !== 'all') {
     query = query.eq('provider', filters.providerFilter);
+  }
+  if (filters.categoryId === null) {
+    query = query.is('category_id', null);
+  } else if (filters.categoryId !== undefined) {
+    query = query.eq('category_id', filters.categoryId);
   }
   if (filters.merchantId != null) {
     query = query.eq('merchant_id', filters.merchantId);
@@ -282,8 +292,7 @@ export async function fetchTransactionSummary(
   );
 
   // The amount is what was spent: debit types minus refunds. Income and transfers
-  // between own accounts (card payments included) stay in the list and the count,
-  // not in the amount, so nothing is counted twice.
+  // between own accounts (card payments included) never contribute to this amount.
   let totalAmount = 0;
   for (const row of rows) {
     const amount = Number(row.amount) || 0;
@@ -298,7 +307,7 @@ export async function fetchTransactionSummary(
 }
 
 // Fetches the full raw transactions-table row (every column) for the detail view.
-// Reads the base table directly — not v_transactions — so all DB fields are returned.
+// Reads the base table directly instead of v_transactions, so all DB fields are returned.
 export async function fetchTransactionDetail(
   client: SupabaseClient,
   id: number,
@@ -312,12 +321,22 @@ export async function fetchTransactionDetail(
   return data ?? null;
 }
 
+export async function setTransactionCategory(
+  client: SupabaseClient,
+  transactionId: number,
+  categoryId: number | null,
+): Promise<void> {
+  const { error } = await client.from('transactions').update({ category_id: categoryId }).eq('id', transactionId);
+  if (error) throw error;
+}
+
 export async function fetchTransactionFilterOptions(
   client: SupabaseClient,
   startDate?: string,
   endDate?: string,
+  filters: Pick<TransactionFilters, 'excludeIncome'> = {},
 ): Promise<{ types: string[]; channels: string[]; providers: string[] }> {
-  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', {}, startDate, endDate);
+  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', filters, startDate, endDate);
 
   const types = new Set<string>();
   const channels = new Set<string>();
