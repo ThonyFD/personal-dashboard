@@ -123,7 +123,7 @@ Las tres funciones, `SECURITY INVOKER`, con fecha por defecto hoy en America/Pan
 - `debt_total` (pasivos con `counts_as_debt`), `secured_debt` (con `secured_by_item_id`), `unsecured_debt` (sin él), `non_debt_liabilities` (`counts_as_debt = false`);
 - `net_worth_total = total_assets - debt_total`;
 - `net_worth_liquid = liquid_assets - unsecured_debt`;
-- `has_estimates` (alguna partida usada es `estimate`), `stale_items` (partidas cuyo snapshot usado tiene más de 45 días al corte) y `missing_items` (partidas activas sin ningún snapshot al corte).
+- `has_estimates` (alguna partida usada es `estimate`), `stale_items` (partidas cuyo snapshot usado tiene más de 45 días al corte) y `missing_items` (partidas activas sin ningún snapshot al corte). `items_with_balance` (partidas con saldo al corte, 0 incluido) distingue una cartera pagada, con todo en 0, de una sin cargar; así las tarjetas de Overview siguen visibles tras pagar la última deuda (migración `20261207000001_net_worth_review_fixes.sql`).
 
 **`loan_status(p_as_of date)`**: una fila por pasivo activo (incluidos los de `counts_as_debt = false`, con esa columna para que la web los separe). Los que no tienen `loan_terms` salen solo con saldo y `status = 'no_terms'`. Con `P` = `original_amount`, `n` = `term_months`, `B` = último saldo, `A` = cuota de capital + interés, `F` = `fixed_monthly_fees`, `FV` = `balloon_amount`:
 
@@ -135,12 +135,12 @@ Las tres funciones, `SECURITY INVOKER`, con fecha por defecto hoy en America/Pan
 - Desviación: `deviation = B - teórico` y `deviation_pct = deviation / teórico · 100`.
 - Cuotas que faltan con la cuota actual:
   - `nominal`: `n_rest = ln((A - FV·r) / (A - B·r)) / ln(1+r)`; con `FV = 0` es la fórmula del borrador. Si `r = 0`: `(B - FV) / A`.
-  - Si un abono deja `B` por debajo de `FV`, lo único que queda es `B`: el objetivo pasa a ser `least(FV, B)`, así que no quedan cuotas, intereses ni cargos y no hay fecha estimada de fin (migración `20261207000001_loan_status_fixes.sql`).
+  - Si un abono deja `B` por debajo de `FV`, lo único que queda es `B`: el objetivo pasa a ser `least(FV, B)`, así que no quedan cuotas, intereses ni cargos y no hay fecha estimada de fin (migración `20261207000001_net_worth_review_fixes.sql`).
   - `flat`: `n - k`.
   - `revolving_monthly`: si hay `payment_amount` (el pago que se planea hacer cada mes), la misma fórmula que `nominal`; si no, nulo. En TDC, `annual_rate` también es la tasa anual y el interés se calcula cada mes sobre el saldo.
   - Si `A <= B·r`, la cuota no cubre el interés: `n_rest` es nulo y el estado es `never_ends`. Nunca un nulo silencioso.
 - `estimated_end_date` (sumando `ceil(n_rest)` meses al próximo pago), `remaining_interest` (`nominal`: `A·n_rest + FV - B`; `flat`: `P·annual_rate/100/12 · (n - k)`), `remaining_fees` (`F · ceil(n_rest)`), `next_payment_date` (por `payment_day`).
-  - En `nominal` y `flat`, el próximo pago y la fecha estimada de fin parten de la cuota `k + 1` mientras no esté vencida al momento del snapshot: una cuota pagada antes de su vencimiento ya no sale como próximo pago, y un snapshot tomado el día de pago antes de pagar sigue contando la cuota de ese día. Con pagos atrasados se mantiene la siguiente fecha de pago después del snapshot (migración `20261207000001_loan_status_fixes.sql`).
+  - En `nominal` y `flat`, el próximo pago y la fecha estimada de fin parten de la cuota `k + 1` mientras no esté vencida al momento del snapshot: una cuota pagada antes de su vencimiento ya no sale como próximo pago, y un snapshot tomado el día de pago antes de pagar sigue contando la cuota de ese día. Con pagos atrasados se mantiene la siguiente fecha de pago después del snapshot (migración `20261207000001_net_worth_review_fixes.sql`).
 - Costo efectivo mensual: `nominal` y `revolving_monthly`: `(B·r + F) / B`; `flat`: `(P·annual_rate/100/12 + F) / B`, que sube a medida que baja el saldo.
 - `status`:
   - `above_schedule` si `deviation > 100` o `deviation_pct > 2` (dispara cualquiera de los dos umbrales, como en el borrador);

@@ -82,6 +82,7 @@ describe('fetchNetWorthByMonth', () => {
     liquid_assets: '5200.00', retirement_assets: '20000.00', illiquid_assets: '165000.00', total_assets: '190200.00',
     debt_total: '136500.00', secured_debt: '132000.00', unsecured_debt: '4500.00', non_debt_liabilities: '2000.00',
     net_worth_total: '53700.00', net_worth_liquid: '700.00', has_estimates: true, stale_items: 1, missing_items: 0,
+    items_with_balance: 9,
   };
 
   it('passes both dates and maps the row', async () => {
@@ -93,7 +94,14 @@ describe('fetchNetWorthByMonth', () => {
       liquidAssets: 5200, retirementAssets: 20000, illiquidAssets: 165000, totalAssets: 190200,
       debtTotal: 136500, securedDebt: 132000, unsecuredDebt: 4500, nonDebtLiabilities: 2000,
       netWorthTotal: 53700, netWorthLiquid: 700, hasEstimates: true, staleItems: 1, missingItems: 0,
+      itemsWithBalance: 9,
     }]);
+  });
+
+  it('maps a missing items_with_balance to null (database without 20261207000001)', async () => {
+    const { items_with_balance: _omitted, ...oldRow } = monthRow;
+    const [row] = await fetchNetWorthByMonth(rpcClient([oldRow]), '2026-10-01', '2026-11-30');
+    expect(row.itemsWithBalance).toBeNull();
   });
 
   it('omits p_to when not given', async () => {

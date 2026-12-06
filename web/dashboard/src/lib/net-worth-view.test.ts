@@ -24,6 +24,7 @@ function month(overrides: Partial<NetWorthMonth> = {}): NetWorthMonth {
     liquidAssets: 0, retirementAssets: 0, illiquidAssets: 0, totalAssets: 0,
     debtTotal: 0, securedDebt: 0, unsecuredDebt: 0, nonDebtLiabilities: 0,
     netWorthTotal: 0, netWorthLiquid: 0, hasEstimates: false, staleItems: 0, missingItems: 0,
+    itemsWithBalance: 0,
     ...overrides,
   }
 }
@@ -121,6 +122,28 @@ describe('overviewNetWorth', () => {
       month({ monthStart: '2026-11-01', netWorthLiquid: 700, debtTotal: 136500, totalAssets: 190200, missingItems: 0 }),
     ]
     expect(overviewNetWorth(months)?.debt.change).toBeNull()
+  })
+
+  it('shows zero balances once items are loaded, and compares with a zero month', () => {
+    // The last debt paid off: every balance is 0, but the items are there.
+    const paidOff = [
+      month({ monthStart: '2026-10-01', debtTotal: 4000, netWorthLiquid: -4000, itemsWithBalance: 1 }),
+      month({ monthStart: '2026-11-01', itemsWithBalance: 1 }),
+    ]
+    expect(overviewNetWorth(paidOff)).toEqual({
+      liquid: { value: 0, change: 4000 },
+      debt: { value: 0, change: -4000 },
+    })
+    const fromZero = [
+      month({ monthStart: '2026-10-01', itemsWithBalance: 1 }),
+      month({ monthStart: '2026-11-01', debtTotal: 500, netWorthLiquid: -500, itemsWithBalance: 1 }),
+    ]
+    expect(overviewNetWorth(fromZero)?.debt).toEqual({ value: 500, change: 500 })
+  })
+
+  it('falls back to the totals when the database has no items_with_balance yet', () => {
+    expect(overviewNetWorth([month({ itemsWithBalance: null })])).toBeNull()
+    expect(overviewNetWorth([month({ itemsWithBalance: null, debtTotal: 500 })])?.debt).toEqual({ value: 500, change: null })
   })
 
   it('has no change with a single month', () => {

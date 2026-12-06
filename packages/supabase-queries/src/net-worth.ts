@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Net worth and loans. Every number comes from the SQL functions in
-// supabase/migrations/20261201000001_net_worth_loans.sql; this module only reads and maps.
+// supabase/migrations/20261201000001_net_worth_loans.sql and
+// 20261207000001_net_worth_review_fixes.sql; this module only reads and maps.
 
 export type SnapshotSource = 'online_banking' | 'statement' | 'app_screenshot' | 'calculated' | 'estimate';
 export type RateBasis = 'nominal' | 'flat' | 'revolving_monthly';
@@ -30,6 +31,8 @@ export interface NetWorthMonth {
   hasEstimates: boolean;
   staleItems: number;
   missingItems: number;
+  /** Items with a balance at the cutoff, 0 included. null while the database lacks 20261207000001. */
+  itemsWithBalance: number | null;
 }
 
 export interface LoanStatus {
@@ -110,6 +113,7 @@ export function mapNetWorthMonthRow(r: any): NetWorthMonth {
     hasEstimates: Boolean(r.has_estimates),
     staleItems: Number(r.stale_items),
     missingItems: Number(r.missing_items),
+    itemsWithBalance: numOrNull(r.items_with_balance),
   };
 }
 

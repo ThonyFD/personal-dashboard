@@ -1,7 +1,8 @@
 -- Net worth tables, balance_latest() and net_worth_by_month() check. NOT a migration.
--- Run after 20261201000001_net_worth_loans.sql: by hand in the Supabase SQL editor,
--- with `supabase db query --linked -f supabase/checks/net_worth_check.sql`, or locally with
--- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/net_worth_check.sql`.
+-- Run after 20261201000001_net_worth_loans.sql and 20261207000001_net_worth_review_fixes.sql:
+-- by hand in the Supabase SQL editor, with `supabase db query --linked -f supabase/checks/net_worth_check.sql`,
+-- or locally with
+-- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_net_worth_review_fixes.sql -- supabase/checks/net_worth_check.sql`.
 -- Nothing to fill in.
 --
 -- Everything runs in one DO block that always ends with an exception, so every
@@ -21,7 +22,7 @@
 --   extra     2099-11-20 3000, extrafinancing under the card (unsecured)
 --   school    2099-11-20 2000, counts_as_debt = false
 --   old       2099-10-01 700 liquid, closed on 2099-11-10
---   empty     liquid account that never gets a snapshot
+--   empty     liquid account without a snapshot until 2099-12-05, when it gets a balance of 0
 
 -- Returns true when stmt fails with the given SQLSTATE.
 CREATE OR REPLACE FUNCTION pg_temp.zz_fails(stmt text, code text) RETURNS boolean
@@ -39,7 +40,7 @@ DECLARE
   other_uid uuid := '00000000-0000-0000-0000-00000000c0de';
   cash_id bigint; pension_id bigint; house_id bigint; car_id bigint; mortgage_id bigint;
   auto_id bigint; card_id bigint; extra_id bigint; school_id bigint; old_id bigint; empty_id bigint;
-  b_oct record; b_nov record; b_mid record; a_oct record; a_nov record; a_mid record;
+  b_oct record; b_nov record; b_mid record; b_dec record; a_oct record; a_nov record; a_mid record; a_dec record;
   r record;
   n bigint;
   ok boolean;
@@ -49,6 +50,7 @@ BEGIN
   SELECT * INTO b_oct FROM public.net_worth_by_month('2099-10-01', '2099-11-30') WHERE month_start = '2099-10-01';
   SELECT * INTO b_nov FROM public.net_worth_by_month('2099-10-01', '2099-11-30') WHERE month_start = '2099-11-01';
   SELECT * INTO b_mid FROM public.net_worth_by_month('2099-11-01', '2099-11-20');
+  SELECT * INTO b_dec FROM public.net_worth_by_month('2099-12-01', '2099-12-31');
 
   -- Valid items.
   INSERT INTO public.balance_items (kind, type, name, liquidity) VALUES ('asset', 'cash', 'zz cash', 'liquid') RETURNING id INTO cash_id;
@@ -124,6 +126,7 @@ BEGIN
   results := results || format(' oct_illiquid=%s', a_oct.illiquid_assets - b_oct.illiquid_assets = 15000);
   results := results || format(' oct_missing=%s', a_oct.missing_items - b_oct.missing_items = 9);
   results := results || format(' oct_stale=%s', a_oct.stale_items - b_oct.stale_items = 1);
+  results := results || format(' oct_items_with_balance=%s', a_oct.items_with_balance - b_oct.items_with_balance = 2);
   -- November: old account closed on the 10th, empty account never got a snapshot.
   results := results || format(' nov_liquid=%s', a_nov.liquid_assets - b_nov.liquid_assets = 5200);
   results := results || format(' nov_retirement=%s', a_nov.retirement_assets - b_nov.retirement_assets = 20000);
@@ -137,6 +140,7 @@ BEGIN
   results := results || format(' nov_net_worth_liquid=%s', a_nov.net_worth_liquid - b_nov.net_worth_liquid = 700);
   results := results || format(' nov_missing=%s', a_nov.missing_items - b_nov.missing_items = 1);
   results := results || format(' nov_stale=%s', a_nov.stale_items - b_nov.stale_items = 1);
+  results := results || format(' nov_items_with_balance=%s', a_nov.items_with_balance - b_nov.items_with_balance = 9);
   results := results || format(' nov_has_estimates=%s', a_nov.has_estimates);
   results := results || format(' mid_liquid=%s', a_mid.liquid_assets - b_mid.liquid_assets = 5000);
 
@@ -153,6 +157,12 @@ BEGIN
   results := results || format(' closed_hidden=%s', NOT EXISTS (SELECT 1 FROM public.balance_latest('2099-11-30') WHERE item_id = old_id));
   results := results || format(' no_snapshot_yet=%s', (SELECT balance FROM public.balance_latest('2099-11-04') WHERE item_id = card_id) IS NULL);
 
+  -- A balance of 0 is a loaded item, not a missing one: a paid-off portfolio stays visible.
+  INSERT INTO public.balance_snapshots (item_id, as_of, balance, source) VALUES (empty_id, '2099-12-05', 0, 'online_banking');
+  SELECT * INTO a_dec FROM public.net_worth_by_month('2099-12-01', '2099-12-31');
+  results := results || format(' zero_balance_counts=%s', a_dec.items_with_balance - b_dec.items_with_balance = 10
+    AND a_dec.missing_items - b_dec.missing_items = 0);
+
   -- RLS, authenticated phase. The subtransaction is undone at the end, which also restores the role.
   BEGIN
     PERFORM set_config('role', 'authenticated', true);
@@ -166,6 +176,7 @@ BEGIN
     results := results || format(' other_sees_no_terms=%s', (SELECT count(*) FROM public.loan_terms) = 0);
     results := results || format(' other_latest_empty=%s', (SELECT count(*) FROM public.balance_latest('2099-11-30')) = 0);
     results := results || format(' other_net_worth_zero=%s', (SELECT total_assets = 0 AND debt_total = 0 AND missing_items = 0
+      AND items_with_balance = 0
       FROM public.net_worth_by_month('2099-11-01', '2099-11-30')));
     BEGIN
       INSERT INTO public.balance_snapshots (item_id, as_of, balance, source) VALUES (cash_id, '2099-12-01', 1, 'estimate');

@@ -1,7 +1,11 @@
--- loan_status() fixes from the PR #41 review.
+-- Net worth and loans fixes from the PR #41 review.
 -- Fixes 20261201000001_net_worth_loans.sql, already applied in production, so the
--- function is replaced here instead. Same signature and columns: the web needs no change.
--- Check: supabase/checks/loan_status_check.sql.
+-- functions are replaced here instead.
+-- Checks: supabase/checks/loan_status_check.sql and supabase/checks/net_worth_check.sql.
+--
+-- loan_status() keeps its signature and columns. net_worth_by_month() gains a last
+-- column, items_with_balance; the web reads it when present and falls back to the totals
+-- when it is not, so the web works before and after this migration.
 --
 -- 1. A balance below the balloon is all that is left.
 --    A prepayment can bring a nominal loan's balance B below its balloon_amount FV. The
@@ -21,6 +25,14 @@
 --    last one) while it is not overdue at the snapshot. Loans behind on payments and
 --    cards keep the next due date after the snapshot.
 --    Checks: paid_ahead_end, paid_ahead_next, payday_snapshot_end, payday_snapshot_next.
+--
+-- 3. net_worth_by_month() tells a balance of 0 from an item without one.
+--    Totals of 0 looked the same whether every balance was 0 (last debt paid off) or
+--    nothing had been loaded, so the Overview cards disappeared after a payoff and could
+--    not compare against a month at 0. items_with_balance counts the items that have a
+--    balance at the cutoff, 0 included. Adding a column changes the return type, so the
+--    function is dropped and created again with the same grants.
+--    Checks: oct_items_with_balance, nov_items_with_balance, zero_balance_counts.
 
 BEGIN;
 
@@ -241,5 +253,93 @@ COMMENT ON FUNCTION public.loan_status(date) IS 'Every liability at p_as_of: bal
 
 REVOKE ALL ON FUNCTION public.loan_status(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.loan_status(date) TO authenticated, service_role;
+
+-- 3. net_worth_by_month() with items_with_balance -----------------------------
+-- Same as in 20261201000001 plus the last column: items with a balance at the cutoff, 0 included.
+
+DROP FUNCTION IF EXISTS public.net_worth_by_month(date, date);
+
+CREATE FUNCTION public.net_worth_by_month(
+  p_from date,
+  p_to date DEFAULT (now() AT TIME ZONE 'America/Panama')::date
+)
+RETURNS TABLE (
+  month_start date,
+  cutoff date,
+  liquid_assets numeric,
+  retirement_assets numeric,
+  illiquid_assets numeric,
+  total_assets numeric,
+  debt_total numeric,
+  secured_debt numeric,
+  unsecured_debt numeric,
+  non_debt_liabilities numeric,
+  net_worth_total numeric,
+  net_worth_liquid numeric,
+  has_estimates boolean,
+  stale_items int,
+  missing_items int,
+  items_with_balance int
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  WITH months AS (
+    SELECT
+      m::date AS m_start,
+      least((m + interval '1 month' - interval '1 day')::date, p_to) AS m_cutoff
+    FROM generate_series(
+      date_trunc('month', p_from::timestamp),
+      date_trunc('month', p_to::timestamp),
+      interval '1 month'
+    ) AS m
+  ),
+  sums AS (
+    SELECT
+      mo.m_start,
+      mo.m_cutoff,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'liquid'), 0) AS liquid,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'retirement'), 0) AS retirement,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'asset' AND bl.liquidity = 'illiquid'), 0) AS illiquid,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND bl.counts_as_debt
+        AND bl.secured_by_item_id IS NOT NULL), 0) AS secured,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND bl.counts_as_debt
+        AND bl.secured_by_item_id IS NULL), 0) AS unsecured,
+      coalesce(sum(bl.balance) FILTER (WHERE bl.kind = 'liability' AND NOT bl.counts_as_debt), 0) AS non_debt,
+      coalesce(bool_or(bl.is_estimate), false) AS estimates,
+      count(*) FILTER (WHERE bl.balance IS NOT NULL AND bl.days_since_update > 45)::int AS stale,  -- STALE_MONTH_DAYS
+      count(*) FILTER (WHERE bl.item_id IS NOT NULL AND bl.balance IS NULL)::int AS missing,
+      count(*) FILTER (WHERE bl.balance IS NOT NULL)::int AS with_balance
+    FROM months mo
+    LEFT JOIN LATERAL public.balance_latest(mo.m_cutoff) bl ON true
+    GROUP BY mo.m_start, mo.m_cutoff
+  )
+  SELECT
+    s.m_start,
+    s.m_cutoff,
+    s.liquid,
+    s.retirement,
+    s.illiquid,
+    s.liquid + s.retirement + s.illiquid,
+    s.secured + s.unsecured,
+    s.secured,
+    s.unsecured,
+    s.non_debt,
+    s.liquid + s.retirement + s.illiquid - s.secured - s.unsecured,
+    s.liquid - s.unsecured,
+    s.estimates,
+    s.stale,
+    s.missing,
+    s.with_balance
+  FROM sums s
+  ORDER BY s.m_start;
+$$;
+
+COMMENT ON FUNCTION public.net_worth_by_month(date, date) IS 'Monthly assets, debts, total and liquid net worth, with stale, missing and with-balance item counts. Source of the Patrimonio chart and the Overview cards.';
+
+REVOKE ALL ON FUNCTION public.net_worth_by_month(date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.net_worth_by_month(date, date) TO authenticated, service_role;
 
 COMMIT;

@@ -49,8 +49,13 @@ export function splitLoans(rows: LoanStatus[]): { debts: LoanStatus[]; noCost: L
   }
 }
 
+/**
+ * Some item counts this month, even when every balance is 0 (last debt paid off).
+ * Without items_with_balance (database before 20261207000001) only non-zero totals tell.
+ */
 function hasData(m: NetWorthMonth): boolean {
-  return m.totalAssets !== 0 || m.debtTotal !== 0 || m.nonDebtLiabilities !== 0 || m.missingItems !== 0
+  return (m.itemsWithBalance ?? 0) > 0 || m.missingItems !== 0
+    || m.totalAssets !== 0 || m.debtTotal !== 0 || m.nonDebtLiabilities !== 0
 }
 
 /**

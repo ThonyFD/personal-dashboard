@@ -1,8 +1,8 @@
 -- loan_status() and loan_schedule() check. NOT a migration.
--- Run after 20261201000001_net_worth_loans.sql and 20261207000001_loan_status_fixes.sql:
+-- Run after 20261201000001_net_worth_loans.sql and 20261207000001_net_worth_review_fixes.sql:
 -- by hand in the Supabase SQL editor, with `supabase db query --linked -f supabase/checks/loan_status_check.sql`,
 -- or locally with
--- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_loan_status_fixes.sql -- supabase/checks/loan_status_check.sql`.
+-- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_net_worth_review_fixes.sql -- supabase/checks/loan_status_check.sql`.
 -- Nothing to fill in.
 --
 -- Everything runs in one DO block that always ends with an exception, so every
