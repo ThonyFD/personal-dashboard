@@ -11,13 +11,16 @@
 --    or fees remain and there is no estimated end date. Loans with B >= FV do not change.
 --    Checks: balloon_below_balance, zero_rate_balloon_below_balance.
 --
--- 2. An installment paid before its due date is not the next payment.
+-- 2. The next payment and the payoff month follow the installments paid (k).
 --    next_payment_date took the first due date on or after p_as_of, and the estimated end
---    date counted from the first due date after the snapshot, even when the snapshot's
---    installments_paid already covered that installment. Both now start at installment
---    k + 1 (k = installments paid at the snapshot) for nominal and flat loans, capped at
---    the last one. Loans that are on time or behind do not change.
---    Checks: paid_ahead_end, paid_ahead_next.
+--    date counted from the first due date strictly after the snapshot, whatever the
+--    snapshot's installments_paid said. An installment paid before its due date still
+--    showed as the next payment and the end came a month early; a snapshot taken on the
+--    payment day before paying skipped that day's installment and the end came a month
+--    late. For nominal and flat loans both now start at installment k + 1 (capped at the
+--    last one) while it is not overdue at the snapshot. Loans behind on payments and
+--    cards keep the next due date after the snapshot.
+--    Checks: paid_ahead_end, paid_ahead_next, payday_snapshot_end, payday_snapshot_next.
 
 BEGIN;
 
@@ -145,15 +148,21 @@ AS $$
              (public.loan_day_in_month((p_as_of + interval '1 month')::date, c.pday))
            ) due(d) WHERE due.d >= p_as_of)
       END AS next_due,
-      CASE WHEN c.bal IS NOT NULL AND c.pday IS NOT NULL THEN
-        greatest(
+      -- Due date the payoff count starts from.
+      CASE
+        WHEN c.bal IS NULL OR c.pday IS NULL THEN NULL
+        -- First unpaid installment (k + 1) unless it is overdue at the snapshot: due on the
+        -- snapshot day itself (snapshot taken before paying) or later (paid ahead).
+        WHEN c.k IS NOT NULL
+             AND public.loan_due_date(c.first_due, c.pday, least(c.k + 1, c.n)) >= c.snap_date THEN
+          public.loan_due_date(c.first_due, c.pday, least(c.k + 1, c.n))
+        -- Behind on payments, or a card: the next due date after the snapshot.
+        ELSE greatest(
           (SELECT min(d) FROM (VALUES
              (public.loan_day_in_month(c.snap_date, c.pday)),
              (public.loan_day_in_month((c.snap_date + interval '1 month')::date, c.pday))
            ) due(d) WHERE due.d > c.snap_date),
-          c.first_due,
-          -- First unpaid installment: later than the next calendar due date when paid ahead.
-          CASE WHEN c.k IS NOT NULL THEN public.loan_due_date(c.first_due, c.pday, least(c.k + 1, c.n)) END
+          c.first_due
         )
       END AS due_after_snap,
       (SELECT array_agg(st.balance ORDER BY st.as_of DESC) FROM (

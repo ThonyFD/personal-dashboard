@@ -35,6 +35,8 @@
 --   zeroballoon 1,200 at 0 %, 12 x 50 plus a 600 balloon, prepaid down to 400
 --   paidahead 1,200 at 0 %, 24 x 50 from 2099-01-15; on 2099-12-10 the 12th installment
 --            (due 2099-12-15) is already paid: next payment is the 13th, read on 2099-12-12 too
+--   paydaysnap same loan, snapshot on the payment day 2099-12-15 before paying: 11 paid, 650 left,
+--            the 12th (due that day) still counts, read on 2099-12-15 too
 
 CREATE OR REPLACE FUNCTION pg_temp.zz_loan(
   p_type text, p_name text, p_basis text, p_amount numeric, p_rate numeric, p_term int,
@@ -66,7 +68,7 @@ DECLARE
   nom bigint; derived bigint; mort bigint; small bigint; ahead bigint; never bigint; card bigint;
   zero bigint; flat bigint; balloon bigint; noterms bigint; nosnap bigint; school bigint;
   paid bigint; feb bigint; early bigint; closed bigint; prepaid bigint; flatpaid bigint;
-  lowballoon bigint; zeroballoon bigint; paidahead bigint;
+  lowballoon bigint; zeroballoon bigint; paidahead bigint; paydaysnap bigint;
   r record;
   results text := '';
 BEGIN
@@ -92,6 +94,7 @@ BEGIN
   lowballoon := pg_temp.zz_loan('auto_loan', 'zz lowballoon', 'nominal', 20000, 9, 60, 348.88, 15, '2099-01-15', 0, 5000);
   zeroballoon := pg_temp.zz_loan('personal_loan', 'zz zeroballoon', 'nominal', 1200, 0, 12, 50, 15, '2099-08-15', 0, 600);
   paidahead := pg_temp.zz_loan('personal_loan', 'zz paidahead', 'nominal', 1200, 0, 24, 50, 15, '2099-01-15');
+  paydaysnap := pg_temp.zz_loan('personal_loan', 'zz paydaysnap', 'nominal', 1200, 0, 24, 50, 15, '2099-01-15');
 
   PERFORM pg_temp.zz_snap(nom, '2099-12-20', 7055.88, 12);
   PERFORM pg_temp.zz_snap(derived, '2099-12-10', 7314.88);
@@ -116,6 +119,7 @@ BEGIN
   PERFORM pg_temp.zz_snap(lowballoon, '2099-12-20', 4000, 12);
   PERFORM pg_temp.zz_snap(zeroballoon, '2099-12-20', 400, 4);
   PERFORM pg_temp.zz_snap(paidahead, '2099-12-10', 600, 12);
+  PERFORM pg_temp.zz_snap(paydaysnap, '2099-12-15', 650, 11);
 
   CREATE TEMP TABLE zz_ls ON COMMIT DROP AS SELECT * FROM public.loan_status('2099-12-20');
 
@@ -177,6 +181,14 @@ BEGIN
     AND r.status = 'on_track');
   SELECT * INTO r FROM public.loan_status('2099-12-12') WHERE item_id = paidahead;
   results := results || format(' paid_ahead_next=%s', r.next_payment_date = '2100-01-15' AND r.estimated_end_date = '2100-12-15');
+
+  -- A snapshot taken on the payment day before paying: that day's installment is still one of
+  -- the 13 left, so the payoff month does not slip to the next year.
+  SELECT * INTO r FROM zz_ls WHERE item_id = paydaysnap;
+  results := results || format(' payday_snapshot_end=%s', r.installments_paid = 11 AND r.theoretical_balance = 650
+    AND r.remaining_installments = 13 AND r.estimated_end_date = '2100-12-15' AND r.status = 'on_track');
+  SELECT * INTO r FROM public.loan_status('2099-12-15') WHERE item_id = paydaysnap;
+  results := results || format(' payday_snapshot_next=%s', r.next_payment_date = '2099-12-15' AND r.estimated_end_date = '2100-12-15');
 
   SELECT * INTO r FROM zz_ls WHERE item_id = noterms;
   results := results || format(' no_terms=%s', r.status = 'no_terms' AND r.balance = 300);

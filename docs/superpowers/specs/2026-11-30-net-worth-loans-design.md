@@ -140,7 +140,7 @@ Las tres funciones, `SECURITY INVOKER`, con fecha por defecto hoy en America/Pan
   - `revolving_monthly`: si hay `payment_amount` (el pago que se planea hacer cada mes), la misma fórmula que `nominal`; si no, nulo. En TDC, `annual_rate` también es la tasa anual y el interés se calcula cada mes sobre el saldo.
   - Si `A <= B·r`, la cuota no cubre el interés: `n_rest` es nulo y el estado es `never_ends`. Nunca un nulo silencioso.
 - `estimated_end_date` (sumando `ceil(n_rest)` meses al próximo pago), `remaining_interest` (`nominal`: `A·n_rest + FV - B`; `flat`: `P·annual_rate/100/12 · (n - k)`), `remaining_fees` (`F · ceil(n_rest)`), `next_payment_date` (por `payment_day`).
-  - En `nominal` y `flat`, el próximo pago y la fecha estimada de fin parten de la cuota `k + 1`: una cuota pagada antes de su vencimiento ya no sale como próximo pago (migración `20261207000001_loan_status_fixes.sql`).
+  - En `nominal` y `flat`, el próximo pago y la fecha estimada de fin parten de la cuota `k + 1` mientras no esté vencida al momento del snapshot: una cuota pagada antes de su vencimiento ya no sale como próximo pago, y un snapshot tomado el día de pago antes de pagar sigue contando la cuota de ese día. Con pagos atrasados se mantiene la siguiente fecha de pago después del snapshot (migración `20261207000001_loan_status_fixes.sql`).
 - Costo efectivo mensual: `nominal` y `revolving_monthly`: `(B·r + F) / B`; `flat`: `(P·annual_rate/100/12 + F) / B`, que sube a medida que baja el saldo.
 - `status`:
   - `above_schedule` si `deviation > 100` o `deviation_pct > 2` (dispara cualquiera de los dos umbrales, como en el borrador);
