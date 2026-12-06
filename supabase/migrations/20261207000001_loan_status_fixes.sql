@@ -1,13 +1,23 @@
--- loan_status(): a balance below the balloon is all that is left.
--- Fixes 20261201000001_net_worth_loans.sql, already applied in production.
+-- loan_status() fixes from the PR #41 review.
+-- Fixes 20261201000001_net_worth_loans.sql, already applied in production, so the
+-- function is replaced here instead. Same signature and columns: the web needs no change.
+-- Check: supabase/checks/loan_status_check.sql.
 --
--- A prepayment can bring a nominal loan's balance B below its balloon_amount FV. The
--- payoff target was still FV, so n_rest clamped to 0 while remaining_interest came out
--- as FV - B: the gap between the balloon and the balance, not interest. The target is
--- now least(FV, B): with B below FV nothing but B is left, so no installments, interest
--- or fees remain and there is no estimated end date. Loans with B >= FV do not change.
--- Same signature and columns, so the web needs no change.
--- Check: supabase/checks/loan_status_check.sql (balloon_below_balance, zero_rate_balloon_below_balance).
+-- 1. A balance below the balloon is all that is left.
+--    A prepayment can bring a nominal loan's balance B below its balloon_amount FV. The
+--    payoff target was still FV, so n_rest clamped to 0 while remaining_interest came out
+--    as FV - B: the gap between the balloon and the balance, not interest. The target is
+--    now least(FV, B): with B below FV nothing but B is left, so no installments, interest
+--    or fees remain and there is no estimated end date. Loans with B >= FV do not change.
+--    Checks: balloon_below_balance, zero_rate_balloon_below_balance.
+--
+-- 2. An installment paid before its due date is not the next payment.
+--    next_payment_date took the first due date on or after p_as_of, and the estimated end
+--    date counted from the first due date after the snapshot, even when the snapshot's
+--    installments_paid already covered that installment. Both now start at installment
+--    k + 1 (k = installments paid at the snapshot) for nominal and flat loans, capped at
+--    the last one. Loans that are on time or behind do not change.
+--    Checks: paid_ahead_end, paid_ahead_next.
 
 BEGIN;
 
@@ -123,9 +133,11 @@ AS $$
       ceil(round(c.n_rest, 2))::int AS left_n,
       CASE
         WHEN c.bal = 0 THEN NULL
+        -- Installments already paid at the snapshot (k) are skipped, even before their due date.
         WHEN c.basis IN ('nominal', 'flat') THEN
           (SELECT min(d) FROM (
-             SELECT public.loan_due_date(c.first_due, c.pday, i) AS d FROM generate_series(1, c.n) AS i
+             SELECT public.loan_due_date(c.first_due, c.pday, i) AS d
+             FROM generate_series(least(coalesce(c.k, 0) + 1, c.n), c.n) AS i
            ) due WHERE due.d >= p_as_of)
         WHEN c.basis = 'revolving_monthly' AND c.pday IS NOT NULL THEN
           (SELECT min(d) FROM (VALUES
@@ -139,7 +151,9 @@ AS $$
              (public.loan_day_in_month(c.snap_date, c.pday)),
              (public.loan_day_in_month((c.snap_date + interval '1 month')::date, c.pday))
            ) due(d) WHERE due.d > c.snap_date),
-          c.first_due
+          c.first_due,
+          -- First unpaid installment: later than the next calendar due date when paid ahead.
+          CASE WHEN c.k IS NOT NULL THEN public.loan_due_date(c.first_due, c.pday, least(c.k + 1, c.n)) END
         )
       END AS due_after_snap,
       (SELECT array_agg(st.balance ORDER BY st.as_of DESC) FROM (

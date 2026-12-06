@@ -1,8 +1,8 @@
 -- loan_status() and loan_schedule() check. NOT a migration.
--- Run after 20261201000001_net_worth_loans.sql and 20261207000001_loan_status_balloon_below_balance.sql:
+-- Run after 20261201000001_net_worth_loans.sql and 20261207000001_loan_status_fixes.sql:
 -- by hand in the Supabase SQL editor, with `supabase db query --linked -f supabase/checks/loan_status_check.sql`,
 -- or locally with
--- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_loan_status_balloon_below_balance.sql -- supabase/checks/loan_status_check.sql`.
+-- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_loan_status_fixes.sql -- supabase/checks/loan_status_check.sql`.
 -- Nothing to fill in.
 --
 -- Everything runs in one DO block that always ends with an exception, so every
@@ -33,6 +33,8 @@
 --   flatpaid flat extrafinancing paid off early: balance 0 after 6 of 24
 --   lowballoon like balloon, prepaid down to 4,000, below the 5,000 balloon: nothing but the balance left
 --   zeroballoon 1,200 at 0 %, 12 x 50 plus a 600 balloon, prepaid down to 400
+--   paidahead 1,200 at 0 %, 24 x 50 from 2099-01-15; on 2099-12-10 the 12th installment
+--            (due 2099-12-15) is already paid: next payment is the 13th, read on 2099-12-12 too
 
 CREATE OR REPLACE FUNCTION pg_temp.zz_loan(
   p_type text, p_name text, p_basis text, p_amount numeric, p_rate numeric, p_term int,
@@ -64,7 +66,7 @@ DECLARE
   nom bigint; derived bigint; mort bigint; small bigint; ahead bigint; never bigint; card bigint;
   zero bigint; flat bigint; balloon bigint; noterms bigint; nosnap bigint; school bigint;
   paid bigint; feb bigint; early bigint; closed bigint; prepaid bigint; flatpaid bigint;
-  lowballoon bigint; zeroballoon bigint;
+  lowballoon bigint; zeroballoon bigint; paidahead bigint;
   r record;
   results text := '';
 BEGIN
@@ -89,6 +91,7 @@ BEGIN
   flatpaid := pg_temp.zz_loan('card_extrafinancing', 'zz flatpaid', 'flat', 6000, 10, 24, 305, 15, '2099-07-15', 5, p_parent => card);
   lowballoon := pg_temp.zz_loan('auto_loan', 'zz lowballoon', 'nominal', 20000, 9, 60, 348.88, 15, '2099-01-15', 0, 5000);
   zeroballoon := pg_temp.zz_loan('personal_loan', 'zz zeroballoon', 'nominal', 1200, 0, 12, 50, 15, '2099-08-15', 0, 600);
+  paidahead := pg_temp.zz_loan('personal_loan', 'zz paidahead', 'nominal', 1200, 0, 24, 50, 15, '2099-01-15');
 
   PERFORM pg_temp.zz_snap(nom, '2099-12-20', 7055.88, 12);
   PERFORM pg_temp.zz_snap(derived, '2099-12-10', 7314.88);
@@ -112,6 +115,7 @@ BEGIN
   PERFORM pg_temp.zz_snap(flatpaid, '2099-12-20', 0, 6);
   PERFORM pg_temp.zz_snap(lowballoon, '2099-12-20', 4000, 12);
   PERFORM pg_temp.zz_snap(zeroballoon, '2099-12-20', 400, 4);
+  PERFORM pg_temp.zz_snap(paidahead, '2099-12-10', 600, 12);
 
   CREATE TEMP TABLE zz_ls ON COMMIT DROP AS SELECT * FROM public.loan_status('2099-12-20');
 
@@ -164,6 +168,15 @@ BEGIN
   SELECT * INTO r FROM zz_ls WHERE item_id = zeroballoon;
   results := results || format(' zero_rate_balloon_below_balance=%s', r.balance = 400 AND r.remaining_installments = 0
     AND r.remaining_interest = 0 AND r.estimated_end_date IS NULL AND r.status = 'ahead');
+
+  -- An installment paid before its due date is not the next payment, and the payoff month
+  -- counts from the first unpaid installment.
+  SELECT * INTO r FROM zz_ls WHERE item_id = paidahead;
+  results := results || format(' paid_ahead_end=%s', r.installments_paid = 12 AND r.theoretical_balance = 600
+    AND r.remaining_installments = 12 AND r.next_payment_date = '2100-01-15' AND r.estimated_end_date = '2100-12-15'
+    AND r.status = 'on_track');
+  SELECT * INTO r FROM public.loan_status('2099-12-12') WHERE item_id = paidahead;
+  results := results || format(' paid_ahead_next=%s', r.next_payment_date = '2100-01-15' AND r.estimated_end_date = '2100-12-15');
 
   SELECT * INTO r FROM zz_ls WHERE item_id = noterms;
   results := results || format(' no_terms=%s', r.status = 'no_terms' AND r.balance = 300);
