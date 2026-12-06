@@ -135,6 +135,7 @@ Las tres funciones, `SECURITY INVOKER`, con fecha por defecto hoy en America/Pan
 - Desviación: `deviation = B - teórico` y `deviation_pct = deviation / teórico · 100`.
 - Cuotas que faltan con la cuota actual:
   - `nominal`: `n_rest = ln((A - FV·r) / (A - B·r)) / ln(1+r)`; con `FV = 0` es la fórmula del borrador. Si `r = 0`: `(B - FV) / A`.
+  - Si un abono deja `B` por debajo de `FV`, lo único que queda es `B`: el objetivo pasa a ser `least(FV, B)`, así que no quedan cuotas, intereses ni cargos y no hay fecha estimada de fin (migración `20261207000001_loan_status_balloon_below_balance.sql`).
   - `flat`: `n - k`.
   - `revolving_monthly`: si hay `payment_amount` (el pago que se planea hacer cada mes), la misma fórmula que `nominal`; si no, nulo. En TDC, `annual_rate` también es la tasa anual y el interés se calcula cada mes sobre el saldo.
   - Si `A <= B·r`, la cuota no cubre el interés: `n_rest` es nulo y el estado es `never_ends`. Nunca un nulo silencioso.

@@ -1,7 +1,8 @@
 -- loan_status() and loan_schedule() check. NOT a migration.
--- Run after 20261201000001_net_worth_loans.sql: by hand in the Supabase SQL editor,
--- with `supabase db query --linked -f supabase/checks/loan_status_check.sql`, or locally with
--- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql -- supabase/checks/loan_status_check.sql`.
+-- Run after 20261201000001_net_worth_loans.sql and 20261207000001_loan_status_balloon_below_balance.sql:
+-- by hand in the Supabase SQL editor, with `supabase db query --linked -f supabase/checks/loan_status_check.sql`,
+-- or locally with
+-- `supabase/checks/sandbox/run.sh supabase/migrations/20261201000001_net_worth_loans.sql supabase/migrations/20261207000001_loan_status_balloon_below_balance.sql -- supabase/checks/loan_status_check.sql`.
 -- Nothing to fill in.
 --
 -- Everything runs in one DO block that always ends with an exception, so every
@@ -30,6 +31,8 @@
 --   closed   closed on 2099-11-30, hidden afterwards
 --   prepaid  like nom, paid off early: balance 0 after 12 of 36
 --   flatpaid flat extrafinancing paid off early: balance 0 after 6 of 24
+--   lowballoon like balloon, prepaid down to 4,000, below the 5,000 balloon: nothing but the balance left
+--   zeroballoon 1,200 at 0 %, 12 x 50 plus a 600 balloon, prepaid down to 400
 
 CREATE OR REPLACE FUNCTION pg_temp.zz_loan(
   p_type text, p_name text, p_basis text, p_amount numeric, p_rate numeric, p_term int,
@@ -61,6 +64,7 @@ DECLARE
   nom bigint; derived bigint; mort bigint; small bigint; ahead bigint; never bigint; card bigint;
   zero bigint; flat bigint; balloon bigint; noterms bigint; nosnap bigint; school bigint;
   paid bigint; feb bigint; early bigint; closed bigint; prepaid bigint; flatpaid bigint;
+  lowballoon bigint; zeroballoon bigint;
   r record;
   results text := '';
 BEGIN
@@ -83,6 +87,8 @@ BEGIN
   closed  := pg_temp.zz_loan('personal_loan', 'zz closed', 'nominal', 1000, 12, 12, 88.85, 15, '2099-01-15', p_closed => '2099-11-30');
   prepaid := pg_temp.zz_loan('personal_loan', 'zz prepaid', 'nominal', 10000, 12, 36, 332.14, 15, '2099-01-15');
   flatpaid := pg_temp.zz_loan('card_extrafinancing', 'zz flatpaid', 'flat', 6000, 10, 24, 305, 15, '2099-07-15', 5, p_parent => card);
+  lowballoon := pg_temp.zz_loan('auto_loan', 'zz lowballoon', 'nominal', 20000, 9, 60, 348.88, 15, '2099-01-15', 0, 5000);
+  zeroballoon := pg_temp.zz_loan('personal_loan', 'zz zeroballoon', 'nominal', 1200, 0, 12, 50, 15, '2099-08-15', 0, 600);
 
   PERFORM pg_temp.zz_snap(nom, '2099-12-20', 7055.88, 12);
   PERFORM pg_temp.zz_snap(derived, '2099-12-10', 7314.88);
@@ -104,6 +110,8 @@ BEGIN
   PERFORM pg_temp.zz_snap(closed, '2099-11-01', 500, 10);
   PERFORM pg_temp.zz_snap(prepaid, '2099-12-20', 0, 12);
   PERFORM pg_temp.zz_snap(flatpaid, '2099-12-20', 0, 6);
+  PERFORM pg_temp.zz_snap(lowballoon, '2099-12-20', 4000, 12);
+  PERFORM pg_temp.zz_snap(zeroballoon, '2099-12-20', 400, 4);
 
   CREATE TEMP TABLE zz_ls ON COMMIT DROP AS SELECT * FROM public.loan_status('2099-12-20');
 
@@ -146,6 +154,16 @@ BEGIN
   SELECT * INTO r FROM zz_ls WHERE item_id = balloon;
   results := results || format(' balloon=%s', r.theoretical_balance = 17512.49 AND r.remaining_installments = 48
     AND r.remaining_interest = 4233.35 AND r.status = 'on_track');
+
+  -- Below the balloon the balance itself is what is left: no installments, interest or fees,
+  -- never the gap between the balloon and the balance.
+  SELECT * INTO r FROM zz_ls WHERE item_id = lowballoon;
+  results := results || format(' balloon_below_balance=%s', r.balance = 4000 AND r.remaining_installments = 0
+    AND r.remaining_interest = 0 AND r.remaining_fees = 0 AND r.estimated_end_date IS NULL
+    AND r.next_payment_date = '2100-01-15' AND r.status = 'ahead');
+  SELECT * INTO r FROM zz_ls WHERE item_id = zeroballoon;
+  results := results || format(' zero_rate_balloon_below_balance=%s', r.balance = 400 AND r.remaining_installments = 0
+    AND r.remaining_interest = 0 AND r.estimated_end_date IS NULL AND r.status = 'ahead');
 
   SELECT * INTO r FROM zz_ls WHERE item_id = noterms;
   results := results || format(' no_terms=%s', r.status = 'no_terms' AND r.balance = 300);
