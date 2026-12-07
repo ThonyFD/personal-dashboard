@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchTransactions } from '../api/supabase-data-client'
 import { useState, useMemo } from 'react'
+import { recurringCategoryLabel } from '../lib/recurring-category'
 import { formatCurrency, formatSignedAmount, amountColor } from '../utils/format'
 import {
   BarChart,
@@ -114,7 +115,7 @@ function clusterTransactions(transactions: any[]): TransactionPattern[] {
           transactions: similar,
           avgInterval,
           stdDeviation,
-          category: txn.merchant?.categoryRef?.name || 'Uncategorized',
+          category: recurringCategoryLabel(similar.map((t) => t.merchant?.categoryRef?.name ?? null)),
           tags: [],
           lastTransaction: format(lastDate, 'yyyy-MM-dd'),
           nextPredicted: format(nextPredicted, 'yyyy-MM-dd'),

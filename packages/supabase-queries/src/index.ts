@@ -4,6 +4,8 @@ export type {
   PaginatedTransactionsResult,
   TransactionSummary,
   Merchant,
+  MerchantSort,
+  MerchantSortKey,
   Category,
   CategoryRef,
   MonthlyIncome,
@@ -27,17 +29,31 @@ export {
   fetchTransactionsPaginated,
   fetchTransactionSummary,
   fetchTransactionDetail,
+  setTransactionCategory,
   fetchTransactionFilterOptions,
   exportTransactionsCSV,
   computeTopMerchant,
   computeBusiestMerchant,
   DEBIT_TYPES,
+  isOwnAccountTransfer,
+  isSpending,
 } from './transactions.js';
 
+export type { ManualTransferInput } from './manual-transfers.js';
 export {
+  MANUAL_PROVIDER,
+  deleteManualTransfer,
+  isManualTransaction,
+  recordManualTransfer,
+} from './manual-transfers.js';
+
+export {
+  DEFAULT_MERCHANT_SORT,
   fetchMerchants,
+  fetchMerchantById,
   fetchMerchantsPaginated,
   updateMerchantCategory,
+  markMerchantOwnAccount,
 } from './merchants.js';
 
 export {
@@ -47,7 +63,7 @@ export {
   deleteCategory,
 } from './categories.js';
 
-export { getLastProcessedEmail } from './emails.js';
+export { getLastProcessedEmail, fetchParsedGmailMessageIds, fetchGmailMessageId } from './emails.js';
 
 export {
   getPendingPaymentsNextDays,
@@ -73,6 +89,10 @@ export {
   deleteManualTransaction,
   toggleManualTransactionPaid,
 } from './monthly.js';
+export type { NewManualTransaction } from './monthly.js';
+
+export type { LateFeeAlert, SetLateFeeInput, SetLateFeeResult } from './late-fee.js';
+export { getLateFeeAlerts, lateFeeLabel, setLateFee } from './late-fee.js';
 
 export {
   ALL_DAYS_MASK,
@@ -104,3 +124,58 @@ export {
 } from './mood.js';
 
 export { fetchIsOwner } from './account.js';
+
+export type {
+  AlertSettings,
+  AlertTransaction,
+  BudgetStatus,
+  BudgetAlertRule,
+  BudgetAlertMessage,
+  BudgetAlertResult,
+  EligibilityResult,
+} from './budget-alerts.js';
+export {
+  ALERTABLE_TXN_TYPES,
+  PANAMA_TIME_ZONE,
+  alertAsOfDate,
+  alertWindowDates,
+  budgetAlertEligibility,
+  buildBudgetAlert,
+  formatUsd,
+  panamaDate,
+} from './budget-alerts.js';
+
+export type {
+  BalanceSnapshot,
+  LoanScheduleRow,
+  LoanStatus,
+  LoanStatusCode,
+  NetWorthMonth,
+  RateBasis,
+  SnapshotSource,
+} from './net-worth.js';
+export {
+  fetchBalanceHistory,
+  fetchLoanSchedule,
+  fetchLoanStatus,
+  fetchNetWorthByMonth,
+  mapLoanStatusRow,
+  mapNetWorthMonthRow,
+} from './net-worth.js';
+
+export type { Budget, AlertTransactionRow } from './budgets.js';
+export {
+  claimBudgetAlert,
+  createBudget,
+  deleteBudget,
+  fetchBudgetAlertCandidates,
+  fetchAlertSettings,
+  fetchAlertTransaction,
+  fetchBudgets,
+  fetchBudgetStatus,
+  hasBudgetAlert,
+  mapAlertSettings,
+  mapBudgetStatusRow,
+  updateAlertSettings,
+  updateBudget,
+} from './budgets.js';

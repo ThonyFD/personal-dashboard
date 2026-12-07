@@ -10,21 +10,42 @@ import type {
 // every "top merchant" / "total spent" calculation so all channels rank consistently.
 export const DEBIT_TYPES = new Set(['PURCHASE', 'PAYMENT', 'TRANSFER', 'WITHDRAWAL', 'FEE']);
 
-interface TopMerchantRow {
+// A mapped Transaction (merchant.isOwnAccount) or a raw v_transactions row
+// (merchant_is_own_account).
+interface SpendRow {
+  txn_type: string;
+  merchant?: { isOwnAccount?: boolean } | null;
+  merchant_is_own_account?: boolean | null;
+}
+
+// Transfer between the owner's own accounts (merchants.is_own_account): money
+// that moved, not money spent.
+export function isOwnAccountTransfer(txn: SpendRow): boolean {
+  return txn.merchant?.isOwnAccount === true || txn.merchant_is_own_account === true;
+}
+
+// Money spent: a debit type that is not a transfer between own accounts. The one
+// rule for every "spent" total, so own transfers never inflate any of them.
+export function isSpending(txn: SpendRow): boolean {
+  return DEBIT_TYPES.has(txn.txn_type) && !isOwnAccountTransfer(txn);
+}
+
+interface TopMerchantRow extends SpendRow {
   merchant_name: string | null;
   amount: number | string | null;
-  txn_type: string;
 }
 
 // Aggregates transactions by merchant: tx count + amount spent (debit only).
+// Own accounts are not merchants, so they never rank.
 function aggregateMerchants(rows: TopMerchantRow[]): Map<string, { count: number; amount: number }> {
   const merchantMap = new Map<string, { count: number; amount: number }>();
 
   for (const row of rows) {
+    if (isOwnAccountTransfer(row)) continue;
     const name = row.merchant_name ?? 'Unknown';
     const entry = merchantMap.get(name) ?? { count: 0, amount: 0 };
     entry.count += 1;
-    if (DEBIT_TYPES.has(row.txn_type)) entry.amount += Number(row.amount) || 0;
+    if (isSpending(row)) entry.amount += Number(row.amount) || 0;
     merchantMap.set(name, entry);
   }
 
@@ -92,6 +113,8 @@ const V_TXN_SELECT = [
   'merchant_normalized_name', 'merchant_category_id',
   'category_id', 'category_name', 'category_icon', 'category_color',
   'email_sender', 'email_subject', 'email_received_at',
+  'merchant_is_own_account',
+  'transaction_category_id',
 ].join(', ');
 
 export function mapTransactionRow(row: any): Transaction {
@@ -107,6 +130,7 @@ export function mapTransactionRow(row: any): Transaction {
     provider: row.provider,
     card_last4: row.card_last4,
     description: row.description,
+    categoryOverrideId: row.transaction_category_id ?? null,
     merchant: row.merchant_normalized_name
       ? {
           name: row.merchant_normalized_name,
@@ -119,6 +143,7 @@ export function mapTransactionRow(row: any): Transaction {
                 color: row.category_color,
               }
             : undefined,
+          isOwnAccount: row.merchant_is_own_account === true,
         }
       : undefined,
     email: {
@@ -140,6 +165,9 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   if (searchTerm) {
     query = query.or(`merchant_name.ilike.%${searchTerm}%,card_last4.ilike.%${searchTerm}%`);
   }
+  if (filters.excludeIncome) {
+    query = query.neq('txn_type', 'INCOME');
+  }
   if (filters.typeFilter && filters.typeFilter !== 'all') {
     query = query.eq('txn_type', filters.typeFilter);
   }
@@ -148,6 +176,14 @@ function applyFilters(query: any, filters: TransactionFilters = {}) {
   }
   if (filters.providerFilter && filters.providerFilter !== 'all') {
     query = query.eq('provider', filters.providerFilter);
+  }
+  if (filters.categoryId === null) {
+    query = query.is('category_id', null);
+  } else if (filters.categoryId !== undefined) {
+    query = query.eq('category_id', filters.categoryId);
+  }
+  if (filters.merchantId != null) {
+    query = query.eq('merchant_id', filters.merchantId);
   }
   return query;
 }
@@ -249,16 +285,21 @@ export async function fetchTransactionSummary(
 ): Promise<TransactionSummary> {
   const rows = await fetchRowsInBatches(
     client,
-    'merchant_name, amount, txn_type',
+    'merchant_name, amount, txn_type, merchant_is_own_account',
     filters,
     startDate,
     endDate,
   );
 
+  // The amount is what was spent: debit types minus refunds. Income and transfers
+  // between own accounts (card payments included) never contribute to this amount.
   let totalAmount = 0;
   for (const row of rows) {
-    totalAmount += Number(row.amount) || 0;
+    const amount = Number(row.amount) || 0;
+    if (isSpending(row)) totalAmount += amount;
+    else if (row.txn_type === 'REFUND' && !isOwnAccountTransfer(row)) totalAmount -= amount;
   }
+  totalAmount = Math.round(totalAmount * 100) / 100;
 
   const { topMerchant, topMerchantAmount, topMerchantCount } = computeTopMerchant(rows);
 
@@ -266,7 +307,7 @@ export async function fetchTransactionSummary(
 }
 
 // Fetches the full raw transactions-table row (every column) for the detail view.
-// Reads the base table directly — not v_transactions — so all DB fields are returned.
+// Reads the base table directly instead of v_transactions, so all DB fields are returned.
 export async function fetchTransactionDetail(
   client: SupabaseClient,
   id: number,
@@ -280,12 +321,22 @@ export async function fetchTransactionDetail(
   return data ?? null;
 }
 
+export async function setTransactionCategory(
+  client: SupabaseClient,
+  transactionId: number,
+  categoryId: number | null,
+): Promise<void> {
+  const { error } = await client.from('transactions').update({ category_id: categoryId }).eq('id', transactionId);
+  if (error) throw error;
+}
+
 export async function fetchTransactionFilterOptions(
   client: SupabaseClient,
   startDate?: string,
   endDate?: string,
+  filters: Pick<TransactionFilters, 'excludeIncome'> = {},
 ): Promise<{ types: string[]; channels: string[]; providers: string[] }> {
-  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', {}, startDate, endDate);
+  const rows = await fetchRowsInBatches(client, 'txn_type, channel, provider', filters, startDate, endDate);
 
   const types = new Set<string>();
   const channels = new Set<string>();

@@ -1,39 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchStats } from '../api/supabase-data-client'
+import { fetchStats, triggerEmailSync } from '../api/supabase-data-client'
 import { format, parse } from 'date-fns'
 import { formatCurrency, formatSignedAmount, amountColor } from '../utils/format'
 import { useState, useMemo } from 'react'
 import { getDateRange, type PeriodType } from '../utils/dateRange'
 import { TransactionDetailModal } from '../components/TransactionDetailModal'
+import { Link } from 'react-router-dom'
+import { formatUsd, panamaDate } from '@personal-dashboard/supabase-queries'
+import { fetchNetWorthByMonth } from '../api/net-worth-client'
+import { overviewNetWorth } from '../lib/net-worth-view'
 
-const GITHUB_OWNER = 'ThonyFD'
-const GITHUB_REPO = 'personal-dashboard'
-const WORKFLOW_FILE = 'daily-email-sync.yml'
-const GITHUB_REF = 'main'
-
-async function triggerEmailSync(lookbackDays?: number): Promise<void> {
-  const token = import.meta.env.VITE_GITHUB_TOKEN
-  if (!token) throw new Error('VITE_GITHUB_TOKEN is not set')
-
-  const body: Record<string, unknown> = { ref: GITHUB_REF }
-  if (lookbackDays) body.inputs = { lookback_days: String(lookbackDays) }
-
-  const res = await fetch(
-    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    }
+/** "+$420.00 vs mes anterior", green when the move is good (liquid up, debt down). */
+function MonthChange({ change, goodWhenUp }: { change: number | null; goodWhenUp: boolean }) {
+  if (change === null) return null
+  const color = change === 0 ? 'var(--c-text-3)'
+    : (change > 0) === goodWhenUp ? 'var(--c-green)' : 'var(--c-negative)'
+  return (
+    <div style={{ fontSize: '0.82rem', color, marginTop: '0.5rem' }}>
+      {change >= 0 ? '+' : '-'}{formatUsd(Math.abs(change))} vs mes anterior
+    </div>
   )
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`GitHub API error ${res.status}: ${text}`)
-  }
 }
 
 const SYNC_BUTTON_STYLES: Record<string, { background: string; color: string; border: string }> = {
@@ -109,6 +95,21 @@ export default function Overview() {
     queryKey: ['stats', dateRange.startDate, dateRange.endDate],
     queryFn: () => fetchStats(dateRange.startDate, dateRange.endDate),
   })
+
+  // Net worth cards: this month and the previous one, straight from net_worth_by_month().
+  // On any error (for example, the migration is not applied yet) the cards just stay hidden.
+  const netWorthRange = useMemo(() => {
+    const to = panamaDate(new Date())
+    const [y, m] = to.split('-').map(Number)
+    const from = m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`
+    return { from, to }
+  }, [])
+  const netWorthQuery = useQuery({
+    queryKey: ['net-worth-months', netWorthRange.from, netWorthRange.to],
+    queryFn: () => fetchNetWorthByMonth(netWorthRange.from, netWorthRange.to),
+    retry: false,
+  })
+  const netWorthCards = netWorthQuery.isError ? null : overviewNetWorth(netWorthQuery.data)
 
   const allTransactions = stats?.transactions ?? []
 
@@ -320,6 +321,28 @@ export default function Overview() {
             {stats?.busiest_merchant ? `${stats.busiest_merchant_count} transactions · ` : ''}{dateRange.label}
           </div>
         </div>
+
+        {netWorthCards && (
+          <>
+            <div className="stat-card">
+              <h3>Patrimonio líquido</h3>
+              <div className="value">{formatUsd(netWorthCards.liquid.value)}</div>
+              <MonthChange change={netWorthCards.liquid.change} goodWhenUp />
+              <Link to="/finance/loans" style={{ display: 'inline-block', fontSize: '0.82rem', marginTop: '0.5rem', color: 'var(--c-primary)' }}>
+                Ver préstamos
+              </Link>
+            </div>
+
+            <div className="stat-card">
+              <h3>Deuda total</h3>
+              <div className="value">{formatUsd(netWorthCards.debt.value)}</div>
+              <MonthChange change={netWorthCards.debt.change} goodWhenUp={false} />
+              <Link to="/finance/loans" style={{ display: 'inline-block', fontSize: '0.82rem', marginTop: '0.5rem', color: 'var(--c-primary)' }}>
+                Ver préstamos
+              </Link>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="card">

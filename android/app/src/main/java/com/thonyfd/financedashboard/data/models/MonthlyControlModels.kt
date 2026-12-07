@@ -31,7 +31,9 @@ data class FullManualTransactionRow(
     @SerialName("payment_method") val paymentMethod: String? = null,
     @SerialName("is_paid") val isPaid: Boolean,
     val notes: String? = null,
-    @SerialName("category_id") val categoryId: Int? = null
+    @SerialName("category_id") val categoryId: Int? = null,
+    @SerialName("late_fee") val lateFee: Boolean = false,
+    @SerialName("alert_days_before") val alertDaysBefore: Int = 7
 )
 
 // ---- Insert / Update payloads ----
@@ -57,7 +59,34 @@ data class ManualTransactionInsert(
     // Always sent: the column defaults to TRUE, so omitting false would store the row as paid.
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault @SerialName("is_paid") val isPaid: Boolean = false,
-    val notes: String? = null
+    val notes: String? = null,
+    // Always sent, like is_paid: an edit of a flagged row never drops its flag.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault @SerialName("late_fee") val lateFee: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault @SerialName("alert_days_before") val alertDaysBefore: Int = 7
+)
+
+/** The id PostgREST returns for an insert with select("id"). */
+@Serializable
+data class InsertedId(val id: Long)
+
+/** One row of get_late_fee_alerts(): unpaid late-fee payment whose alert window is open (Panama date). */
+@Serializable
+data class LateFeeAlertRow(
+    val id: Long,
+    val description: String,
+    val amount: Double,
+    @SerialName("due_date") val dueDate: String,
+    /** Negative when overdue. */
+    @SerialName("days_until") val daysUntil: Int
+)
+
+/** The one row set_late_fee() returns. */
+@Serializable
+data class SetLateFeeResult(
+    val updated: Int,
+    @SerialName("forward_missing_day") val forwardMissingDay: Int
 )
 
 @Serializable

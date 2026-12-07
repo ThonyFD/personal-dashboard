@@ -17,23 +17,32 @@ export interface Transaction {
   provider: string;
   card_last4: string | null;
   description: string | null;
+  categoryOverrideId: number | null;
   merchant?: {
     name: string;
     categoryId: number | null;
     categoryRef?: CategoryRef;
+    /** Transfer between the owner's own accounts: not spending, no category. */
+    isOwnAccount?: boolean;
   };
+  /** All null for a manual entry (provider 'manual'), which has no email. */
   email: {
-    sender_email: string;
+    sender_email: string | null;
     subject: string | null;
-    received_at: string;
+    received_at: string | null;
   };
 }
 
 export interface TransactionFilters {
   searchTerm?: string;
   typeFilter?: string;
+  excludeIncome?: boolean;
+  /** Undefined for all categories; null for uncategorized transactions. */
+  categoryId?: number | null;
   channelFilter?: string;
   providerFilter?: string;
+  /** Exact merchants.id, e.g. from a click on the Merchants table. */
+  merchantId?: number;
 }
 
 export interface PaginatedTransactionsResult {
@@ -44,6 +53,7 @@ export interface PaginatedTransactionsResult {
 
 export interface TransactionSummary {
   totalCount: number;
+  /** Spent in the filter: debit types minus refunds, without income or own-account transfers. */
   totalAmount: number;
   topMerchant: string | null;
   topMerchantAmount: number;
@@ -57,7 +67,27 @@ export interface Merchant {
   categoryRef?: CategoryRef;
   transaction_count: number | null;
   total_amount: number | null;
+  /** total_amount / transaction_count, 0 without transactions. */
+  avg_amount?: number;
+  /** Newest txn_date (YYYY-MM-DD), null without transactions. */
+  last_txn_date?: string | null;
   inDatabase?: boolean;
+  /** Transfer between the owner's own accounts: not spending, no category. */
+  isOwnAccount?: boolean;
+}
+
+/** Columns of the Merchants table the user can sort by. */
+export type MerchantSortKey =
+  | 'name'
+  | 'category'
+  | 'transaction_count'
+  | 'total_amount'
+  | 'avg_amount'
+  | 'last_txn_date';
+
+export interface MerchantSort {
+  key: MerchantSortKey;
+  ascending: boolean;
 }
 
 export interface Category {
@@ -92,6 +122,10 @@ export interface ManualTransaction {
   notes?: string;
   merchantId?: number;
   categoryId?: number;
+  /** "Genera recargo": gets the late-fee push and banner. */
+  lateFee: boolean;
+  /** Days before the due date the late-fee alert starts (1 to 31). */
+  alertDaysBefore: number;
 }
 
 export interface PendingPayment {

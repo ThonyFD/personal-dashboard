@@ -6,11 +6,17 @@ import {
   fetchTransactionsPaginated as _fetchTransactionsPaginated,
   fetchTransactionSummary as _fetchTransactionSummary,
   fetchTransactionDetail as _fetchTransactionDetail,
+  setTransactionCategory as _setTransactionCategory,
   fetchTransactionFilterOptions as _fetchTransactionFilterOptions,
   exportTransactionsCSV as _exportTransactionsCSV,
+  recordManualTransfer as _recordManualTransfer,
+  deleteManualTransfer as _deleteManualTransfer,
   fetchMerchants as _fetchMerchants,
   fetchMerchantsPaginated as _fetchMerchantsPaginated,
+  fetchMerchantById as _fetchMerchantById,
+  fetchGmailMessageId as _fetchGmailMessageId,
   updateMerchantCategory as _updateMerchantCategory,
+  markMerchantOwnAccount as _markMerchantOwnAccount,
   fetchMonthlyIncomes as _fetchMonthlyIncomes,
   fetchMonthlyIncomesInRange as _fetchMonthlyIncomesInRange,
   createMonthlyIncome as _createMonthlyIncome,
@@ -21,6 +27,8 @@ import {
   updateManualTransaction as _updateManualTransaction,
   deleteManualTransaction as _deleteManualTransaction,
   toggleManualTransactionPaid as _toggleManualTransactionPaid,
+  getLateFeeAlerts as _getLateFeeAlerts,
+  setLateFee as _setLateFee,
   createPushSubscription as _createPushSubscription,
   deactivateSubscription as _deactivateSubscription,
   getActivePushSubscriptionsByEmail as _getActivePushSubscriptionsByEmail,
@@ -46,13 +54,15 @@ import {
   computeTopMerchant,
   computeBusiestMerchant,
   computeStreak,
-  DEBIT_TYPES,
+  isSpending,
   getHabitCompletionSummary,
   getHabitCompletionLog,
   isHabitDueOnDate,
   isHabitCompletedOnDate,
   pendingFirst,
+  DEFAULT_MERCHANT_SORT,
 } from '@personal-dashboard/supabase-queries';
+import type { MerchantSort } from '@personal-dashboard/supabase-queries';
 
 // Re-export types consumed by web components
 export type {
@@ -61,8 +71,13 @@ export type {
   PaginatedTransactionsResult,
   TransactionSummary,
   Merchant,
+  MerchantSort,
+  MerchantSortKey,
   MonthlyIncome,
   ManualTransaction,
+  LateFeeAlert,
+  SetLateFeeInput,
+  SetLateFeeResult,
   DayBlock,
   FrequencyType,
   HabitStatus,
@@ -118,14 +133,27 @@ export const fetchTransactionSummary = (
 export const fetchTransactionDetail = (id: number) =>
   _fetchTransactionDetail(supabase, id);
 
-export const fetchTransactionFilterOptions = (startDate?: string, endDate?: string) =>
-  _fetchTransactionFilterOptions(supabase, startDate, endDate);
+export const setTransactionCategoryById = (transactionId: number, categoryId: number | null) =>
+  _setTransactionCategory(supabase, transactionId, categoryId);
+
+export const fetchTransactionFilterOptions = (
+  startDate?: string,
+  endDate?: string,
+  filters?: Pick<import('@personal-dashboard/supabase-queries').TransactionFilters, 'excludeIncome'>,
+) => _fetchTransactionFilterOptions(supabase, startDate, endDate, filters);
 
 export const exportTransactionsCSV = (
   startDate?: string,
   endDate?: string,
   filters: import('@personal-dashboard/supabase-queries').TransactionFilters = {},
 ) => _exportTransactionsCSV(supabase, startDate, endDate, filters);
+
+/** Bank-app transfer that sends no email, typed in by the owner. */
+export const recordManualTransfer = (
+  input: import('@personal-dashboard/supabase-queries').ManualTransferInput,
+) => _recordManualTransfer(supabase, input);
+
+export const deleteManualTransfer = (id: number) => _deleteManualTransfer(supabase, id);
 
 // ─── Merchants ────────────────────────────────────────────────────────────────
 
@@ -134,12 +162,23 @@ export const fetchMerchantsPaginated = (
   pageSize = 50,
   searchTerm = '',
   categoryFilter = '',
-) => _fetchMerchantsPaginated(supabase, page, pageSize, searchTerm, categoryFilter);
+  sort: MerchantSort = DEFAULT_MERCHANT_SORT,
+) => _fetchMerchantsPaginated(supabase, page, pageSize, searchTerm, categoryFilter, sort);
+
+export { DEFAULT_MERCHANT_SORT };
+
+export const fetchMerchantById = (id: number) => _fetchMerchantById(supabase, id);
+
+/** Gmail id of the email a transaction came from, to open it in Gmail. */
+export const fetchGmailMessageId = (emailId: number) => _fetchGmailMessageId(supabase, emailId);
 
 export const fetchMerchants = () => _fetchMerchants(supabase);
 
 export const updateMerchantCategoryById = (merchantId: number, categoryId: number) =>
   _updateMerchantCategory(supabase, merchantId, categoryId);
+
+export const markMerchantOwnAccountById = (merchantId: number) =>
+  _markMerchantOwnAccount(supabase, merchantId);
 
 // ─── Stats (web-only) ─────────────────────────────────────────────────────────
 
@@ -159,7 +198,8 @@ export async function fetchStats(startDate?: string, endDate?: string): Promise<
       purchase_amount += txn.amount;
       purchase_count += 1;
     }
-    if (DEBIT_TYPES.has(txn.txn_type)) {
+    // Own-account transfers are not spending.
+    if (isSpending(txn)) {
       total_spent_amount += txn.amount;
       total_spent_count += 1;
     }
@@ -175,7 +215,7 @@ export async function fetchStats(startDate?: string, endDate?: string): Promise<
     const monthTxns = allTransactions.filter(txn => new Date(txn.txn_date) >= firstDayOfMonth);
     this_month_transactions = monthTxns.length;
     this_month_amount = monthTxns.reduce((sum, txn) =>
-      DEBIT_TYPES.has(txn.txn_type) ? sum + txn.amount : sum, 0);
+      isSpending(txn) ? sum + txn.amount : sum, 0);
   } else {
     this_month_amount = total_amount;
     this_month_transactions = total_transactions;
@@ -231,7 +271,7 @@ export const fetchManualTransactions = (year: number, month: number, isPaid?: bo
   _fetchManualTransactions(supabase, year, month, isPaid);
 
 export const createManualTransaction = (
-  transaction: Omit<import('@personal-dashboard/supabase-queries').ManualTransaction, 'id'>,
+  transaction: import('@personal-dashboard/supabase-queries').NewManualTransaction,
 ) => _createManualTransaction(supabase, transaction);
 
 export const updateManualTransaction = (
@@ -243,6 +283,13 @@ export const deleteManualTransaction = (id: number) => _deleteManualTransaction(
 
 export const toggleManualTransactionPaidStatus = (id: number, isPaid: boolean) =>
   _toggleManualTransactionPaid(supabase, id, isPaid);
+
+/** Today's late-fee alerts (Panama date, overdue included until paid). */
+export const fetchLateFeeAlerts = () => _getLateFeeAlerts(supabase);
+
+export const setManualTransactionLateFee = (
+  input: import('@personal-dashboard/supabase-queries').SetLateFeeInput,
+) => _setLateFee(supabase, input);
 
 // ─── Push Notifications ───────────────────────────────────────────────────────
 
@@ -276,6 +323,25 @@ export const resolveAlert = (id: number) => _resolveAlert(supabase, id);
 // ─── Account ──────────────────────────────────────────────────────────────────
 
 export const fetchIsOwner = () => _fetchIsOwner(supabase);
+
+/**
+ * Starts daily-email-sync.yml through the trigger-sync Edge Function, which
+ * holds the GitHub token server-side and only lets the owner through.
+ */
+export async function triggerEmailSync(lookbackDays?: number): Promise<void> {
+  const { error } = await supabase.functions.invoke('trigger-sync', {
+    body: lookbackDays ? { lookbackDays } : {},
+  });
+  if (!error) return;
+
+  // FunctionsHttpError carries the function's response; show its message.
+  const response = (error as { context?: unknown }).context;
+  if (response instanceof Response) {
+    const payload = await response.json().catch(() => null);
+    if (payload?.error) throw new Error(payload.error);
+  }
+  throw error;
+}
 
 // ─── Azton Habits & Mood ─────────────────────────────────────────────────────
 

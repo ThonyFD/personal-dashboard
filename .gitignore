@@ -178,6 +178,8 @@ oauth-credential.json
 !package.txt
 !design/fonts/*.txt
 *.html
+# Vite entry of the dashboard: CI builds it (.github/workflows/deploy-web.yml).
+!web/dashboard/index.html
 populate-categories-simple.js
 populate-categories-sql.py
 check-merchants.ts
@@ -207,3 +209,12 @@ supabase/migrations/20260407000001_initial_restore.sql
 # SwarmForge runtime state
 .swarmforge/
 .worktrees/
+
+# Database dumps and backups hold real financial data: never commit them (the repo is public).
+backups/
+*.dump
+
+# Claude Code project settings collect allowed commands, which can carry credentials.
+# Keep them local; .claude/settings.local.json is already user-local by convention.
+.claude/settings.json
+.claude/settings.local.json

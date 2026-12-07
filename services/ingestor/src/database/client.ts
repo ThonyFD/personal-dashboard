@@ -112,7 +112,6 @@ export class DatabaseClient {
         event: 'merchant_upserted',
         duration_ms: timer(),
         merchantId,
-        normalizedName: data.normalizedName,
       });
 
       return merchantId as number;
@@ -177,8 +176,6 @@ export class DatabaseClient {
         duration_ms: timer(),
         transactionId: row.id,
         idempotencyKey: data.idempotencyKey,
-        amount: data.amount,
-        merchant: data.merchantName,
       });
 
       return row.id;
@@ -192,6 +189,21 @@ export class DatabaseClient {
       });
       throw error;
     }
+  }
+
+  /**
+   * Whether a transaction was already recorded for this email.
+   * Each email yields at most one transaction, so a re-parse must not insert
+   * another one even if the parser now produces a different idempotency key.
+   */
+  async hasTransactionForEmail(emailId: number): Promise<boolean> {
+    const { count, error } = await this.supabase
+      .from('transactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('email_id', emailId);
+
+    if (error) throw error;
+    return (count ?? 0) > 0;
   }
 
   /**

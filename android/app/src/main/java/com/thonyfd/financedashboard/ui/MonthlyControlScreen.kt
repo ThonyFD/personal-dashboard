@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -40,6 +42,9 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import android.widget.Toast
+import android.util.Log
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 // ---------------------------------------------------------------------------
 // Colours
@@ -90,6 +95,8 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     var saving by remember { mutableStateOf(false) }
     var copying by remember { mutableStateOf(false) }
     var pendingPaid by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // Today's late-fee alerts, whatever month is on screen.
+    var lateFeeAlerts by remember { mutableStateOf<List<LateFeeAlertRow>>(emptyList()) }
 
     // Ejecuta una acción marcando un flag de carga mientras dura
     fun busy(setFlag: (Boolean) -> Unit, block: suspend () -> Unit) {
@@ -104,12 +111,24 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
         ym.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es")))
             .replaceFirstChar { it.uppercase() }
     }
-    val isCurrentMonth = ym == YearMonth.now()
 
     // Load data when month changes.
     // Shows full-screen loader only on first load per month (hasLoaded = false).
     // When called after actions (add/edit), hasLoaded is already true so the
     // LazyColumn stays alive and the scroll position is preserved.
+    // Late-fee banner: today's alerts from the database. A failure hides the banner
+    // and leaves the rest of the screen working.
+    suspend fun reloadLateFeeAlerts() {
+        lateFeeAlerts = try {
+            repo.fetchLateFeeAlerts()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MonthlyControl", "late-fee alerts failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+
     suspend fun load() {
         if (!hasLoaded) state = state.copy(isLoading = true, error = null)
         try {
@@ -126,6 +145,25 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
             throw e // tab cambiada o pantalla cerrada: no es un error
         } catch (e: Exception) {
             state = state.copy(isLoading = false, error = e.message)
+        }
+        reloadLateFeeAlerts()
+    }
+
+    // "✓ Pagado" in the banner: marks the row paid and reloads month and banner.
+    fun markLateFeePaid(id: Long) {
+        if (id in pendingPaid) return
+        scope.launch {
+            pendingPaid = pendingPaid + id
+            try {
+                repo.togglePaid(id, true)
+                load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, "No se pudo marcar el pago", Toast.LENGTH_SHORT).show()
+            } finally {
+                pendingPaid = pendingPaid - id
+            }
         }
     }
 
@@ -158,14 +196,8 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                             style = MaterialTheme.typography.titleLarge,
                             color = WHITE
                         )
-                        IconButton(
-                            onClick = { if (!isCurrentMonth) ym = ym.plusMonths(1) },
-                            enabled = !isCurrentMonth
-                        ) {
-                            Icon(
-                                Icons.Default.ChevronRight, null,
-                                tint = if (isCurrentMonth) AppTheme.colors.hairline else TEAL
-                            )
+                        IconButton(onClick = { ym = ym.plusMonths(1) }) {
+                            Icon(Icons.Default.ChevronRight, null, tint = TEAL)
                         }
                     }
                 },
@@ -223,6 +255,16 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (lateFeeAlerts.isNotEmpty()) {
+                item {
+                    LateFeeBanner(
+                        alerts = lateFeeAlerts,
+                        pendingPaid = pendingPaid,
+                        onPaid = { markLateFeePaid(it) }
+                    )
+                }
+            }
+
             // Resumen del mes
             item { SummaryCards(state) }
 
@@ -314,6 +356,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                                 try {
                                     repo.togglePaid(txn.id, newPaid)
                                     Toast.makeText(context, if (newPaid) "Marcado como pagado" else "Marcado como pendiente", Toast.LENGTH_SHORT).show()
+                                    if (txn.lateFee) reloadLateFeeAlerts()
                                 } catch (e: Exception) {
                                     // Revert optimistic change on error
                                     state = state.copy(
@@ -349,11 +392,34 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
             year = ym.year, month = ym.monthValue,
             onDismiss = { showAddTxn = false },
             saving = saving,
-            onSave = { insert ->
+            onSave = { insert, lateFee, applyForward ->
                 if (!saving) busy({ saving = it }) {
-                    runCatching { repo.addTransaction(insert) }
-                        .onSuccess { showAddTxn = false; Toast.makeText(context, "Transacción creada", Toast.LENGTH_SHORT).show(); load() }
-                        .onFailure { Toast.makeText(context, "No se pudo crear la transacción", Toast.LENGTH_SHORT).show() }
+                    var rowSaved = false
+                    // Row first, then set_late_fee, so propagation matches the saved description.
+                    runCatching {
+                        saveWithLateFee(
+                            saveRow = { repo.addTransaction(insert).also { rowSaved = true } },
+                            setLateFee = { id, values, forward -> repo.setLateFee(id, values.lateFee, values.alertDaysBefore, forward) },
+                            saved = null,
+                            next = lateFee,
+                            applyForward = applyForward
+                        )
+                    }
+                        .onSuccess { warning ->
+                            showAddTxn = false
+                            Toast.makeText(context, "Transacción creada", Toast.LENGTH_SHORT).show()
+                            warning?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                            load()
+                        }
+                        .onFailure {
+                            if (rowSaved) {
+                                showAddTxn = false
+                                Toast.makeText(context, LATE_FEE_PARTIAL_SAVE, Toast.LENGTH_LONG).show()
+                                load()
+                            } else {
+                                Toast.makeText(context, "No se pudo crear la transacción", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                 }
             }
         )
@@ -367,11 +433,33 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
             year = ym.year, month = ym.monthValue,
             onDismiss = { editingTxn = null },
             saving = saving,
-            onSave = { insert ->
+            onSave = { insert, lateFee, applyForward ->
                 if (!saving) busy({ saving = it }) {
-                    runCatching { repo.updateTransaction(txn.id, insert) }
-                        .onSuccess { editingTxn = null; Toast.makeText(context, "Transacción actualizada", Toast.LENGTH_SHORT).show(); load() }
-                        .onFailure { Toast.makeText(context, "No se pudo actualizar", Toast.LENGTH_SHORT).show() }
+                    var rowSaved = false
+                    runCatching {
+                        saveWithLateFee(
+                            saveRow = { repo.updateTransaction(txn.id, insert); rowSaved = true; txn.id },
+                            setLateFee = { id, values, forward -> repo.setLateFee(id, values.lateFee, values.alertDaysBefore, forward) },
+                            saved = LateFeeValues(txn.lateFee, txn.alertDaysBefore),
+                            next = lateFee,
+                            applyForward = applyForward
+                        )
+                    }
+                        .onSuccess { warning ->
+                            editingTxn = null
+                            Toast.makeText(context, "Transacción actualizada", Toast.LENGTH_SHORT).show()
+                            warning?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                            load()
+                        }
+                        .onFailure {
+                            if (rowSaved) {
+                                editingTxn = null
+                                Toast.makeText(context, LATE_FEE_PARTIAL_SAVE, Toast.LENGTH_LONG).show()
+                                load()
+                            } else {
+                                Toast.makeText(context, "No se pudo actualizar", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                 }
             }
         )
@@ -409,6 +497,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
                         try {
                             repo.deleteTransaction(txn.id)
                             Toast.makeText(context, "Transacción eliminada", Toast.LENGTH_SHORT).show()
+                            if (txn.lateFee) reloadLateFeeAlerts()
                         } catch (e: Exception) {
                             load() // Revert by reloading on error
                             Toast.makeText(context, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
@@ -612,6 +701,71 @@ private fun MetricCard(label: String, amount: Double, color: Color, modifier: Mo
 }
 
 // ---------------------------------------------------------------------------
+// Late-fee banner: today's alerts, whatever month is on screen
+// ---------------------------------------------------------------------------
+@Composable
+private fun LateFeeBanner(
+    alerts: List<LateFeeAlertRow>,
+    pendingPaid: Set<Long>,
+    onPaid: (Long) -> Unit
+) {
+    val shape = RoundedCornerShape(PanelRadius)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SURFACE)
+            .border(1.dp, ORANGE.copy(alpha = 0.45f), shape)
+            .padding(vertical = 6.dp)
+    ) {
+        Text(
+            "⚠️ Pagos con recargo",
+            color = WHITE,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
+        )
+        alerts.forEachIndexed { index, alert ->
+            key(alert.id) {
+                if (index > 0) PanelDivider(startIndent = 16.dp)
+                val accent = if (alert.daysUntil < 0) RED else ORANGE
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            lateFeeLabel(alert.daysUntil),
+                            color = accent,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            alert.description,
+                            color = WHITE,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    MoneyText(alert.amount, color = accent, fontSize = 14)
+                    Spacer(Modifier.width(4.dp))
+                    AppButton(
+                        "✓ Pagado",
+                        onClick = { onPaid(alert.id) },
+                        style = AppButtonStyle.Text,
+                        loading = alert.id in pendingPaid
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Transaction Item: toca para editar, mantén presionado para eliminar
 // ---------------------------------------------------------------------------
 @OptIn(ExperimentalFoundationApi::class)
@@ -651,14 +805,22 @@ private fun TransactionItem(
             Spacer(Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = txn.description,
-                    color = if (txn.isPaid) MUTED else WHITE,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = txn.description,
+                        color = if (txn.isPaid) MUTED else WHITE,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (txn.lateFee) {
+                        val hint = "Genera recargo · avisa ${txn.alertDaysBefore} días antes"
+                        Spacer(Modifier.width(6.dp))
+                        Text("⏰", fontSize = 12.sp, modifier = Modifier.semantics { contentDescription = hint })
+                    }
+                }
                 Text(meta, color = MUTED, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
 
@@ -682,8 +844,10 @@ private fun TransactionDialog(
     month: Int,
     onDismiss: () -> Unit,
     saving: Boolean = false,
-    onSave: (ManualTransactionInsert) -> Unit
+    onSave: (ManualTransactionInsert, LateFeeValues, applyForward: Boolean) -> Unit
 ) {
+    val savedLateFee = remember(initial) { initial?.let { LateFeeValues(it.lateFee, it.alertDaysBefore) } }
+    var lateFeeForm by remember { mutableStateOf(initialLateFeeForm(savedLateFee)) }
     var day by remember { mutableStateOf(initial?.day?.toString() ?: "") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
     var amount by remember { mutableStateOf(initial?.amount?.toString() ?: "") }
@@ -839,6 +1003,54 @@ private fun TransactionDialog(
                     }
                 }
 
+                // Genera recargo
+                val lateFeeValues = lateFeeFormValues(lateFeeForm, savedLateFee)
+                val lateFeeError = lateFeeFormError(lateFeeForm, day)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Genera recargo", color = MUTED, fontSize = 14.sp)
+                    Switch(
+                        checked = lateFeeForm.lateFee,
+                        onCheckedChange = { lateFeeForm = toggleLateFee(lateFeeForm, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ORANGE,
+                            checkedTrackColor = ORANGE.copy(alpha = 0.4f)
+                        )
+                    )
+                }
+                if (lateFeeError != null) {
+                    Text(lateFeeError, color = RED, fontSize = 12.sp)
+                }
+                if (lateFeeForm.lateFee) {
+                    OutlinedTextField(
+                        value = lateFeeForm.daysText,
+                        onValueChange = { lateFeeForm = lateFeeForm.copy(daysText = it) },
+                        label = { Text("Avisar días antes", color = MUTED) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        colors = inputColors()
+                    )
+                }
+                if (lateFeeChanged(savedLateFee, lateFeeValues)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { lateFeeForm = lateFeeForm.copy(applyForward = !lateFeeForm.applyForward) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = lateFeeForm.applyForward,
+                            onCheckedChange = { lateFeeForm = lateFeeForm.copy(applyForward = it) },
+                            colors = CheckboxDefaults.colors(checkedColor = TEAL, uncheckedColor = MUTED)
+                        )
+                        Text("Aplicar a meses siguientes", color = WHITE, fontSize = 14.sp)
+                    }
+                }
+
                 // Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -850,19 +1062,23 @@ private fun TransactionDialog(
                     AppButton(
                         "Guardar",
                         loading = saving,
-                        enabled = description.isNotBlank() && amount.isNotBlank(),
+                        enabled = description.isNotBlank() && amount.isNotBlank() && lateFeeError == null,
                         onClick = {
                             onSave(
                                 ManualTransactionInsert(
                                     year = year, month = month,
-                                    day = day.toIntOrNull(),
+                                    day = day.trim().toIntOrNull(),
                                     description = description.trim(),
                                     amount = amount.toDoubleOrNull() ?: 0.0,
                                     transactionType = txnType.ifEmpty { null },
                                     paymentMethod = paymentMethod.ifEmpty { null },
                                     isPaid = isPaid,
-                                    notes = notes.trim().ifEmpty { null }
-                                )
+                                    notes = notes.trim().ifEmpty { null },
+                                    lateFee = lateFeeValues.lateFee,
+                                    alertDaysBefore = lateFeeValues.alertDaysBefore
+                                ),
+                                lateFeeValues,
+                                lateFeeForm.applyForward
                             )
                         }
                     )
