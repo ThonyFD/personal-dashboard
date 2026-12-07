@@ -125,7 +125,7 @@ fun AppMenuDrawer(drawerState: DrawerState, isOwner: Boolean, content: @Composab
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { if (!signingOut) confirmSignOut = false },
-            containerColor = AppTheme.colors.surface,
+            containerColor = AppTheme.overlay,
             titleContentColor = AppTheme.colors.text,
             textContentColor = AppTheme.colors.textSecondary,
             icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = AppTheme.colors.negative) },

@@ -189,26 +189,35 @@ val GlassLight = SkinTokens(
     isDark = false
 )
 
-/** Extras propios de Glass: fondo suave de tres manchas, borde y brillo del cristal. */
+/**
+ * Extras propios de Glass: fondo suave de tres manchas, borde y brillo del cristal, y la
+ * superficie opaca de dialogos y menus (sin blur en Android, igual a --c-overlay en la web).
+ */
 data class GlassStyle(
     val backdrop: List<Color>,
     val rim: Color,
-    val highlight: Color
+    val highlight: Color,
+    val overlay: Color
 )
 
 val GlassStyleDark = GlassStyle(
     backdrop = listOf(Color(0xFF17234D), Color(0xFF2E1B4C), Color(0xFF0B3137)),
     rim = Color(0x47FFFFFF),
-    highlight = Color(0x2EFFFFFF)
+    highlight = Color(0x2EFFFFFF),
+    overlay = Color(0xFF1A2136)
 )
 
 val GlassStyleLight = GlassStyle(
     backdrop = listOf(Color(0xFFC9D8FF), Color(0xFFE5D2FF), Color(0xFFC8EEE8)),
     rim = Color(0xE6FFFFFF),
-    highlight = Color(0xB3FFFFFF)
+    highlight = Color(0xB3FFFFFF),
+    overlay = Color(0xFFF8FAFD)
 )
 
 fun glassStyleFor(dark: Boolean): GlassStyle = if (dark) GlassStyleDark else GlassStyleLight
+
+/** Fondo de dialogos y menus: opaco en Glass, [SkinTokens.surface] en los demas skins. */
+fun overlayFor(t: SkinTokens, glass: GlassStyle?): Color = glass?.overlay ?: t.surface
 
 /** Paleta del skin. */
 fun tokensFor(skin: Skin, dark: Boolean): SkinTokens = when (skin) {

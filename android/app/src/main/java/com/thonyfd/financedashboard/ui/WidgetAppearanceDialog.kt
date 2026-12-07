@@ -66,7 +66,7 @@ fun WidgetAppearanceDialog(isOwner: Boolean, onDismiss: () -> Unit, onSaved: () 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AppTheme.colors.surface,
+        containerColor = AppTheme.overlay,
         titleContentColor = AppTheme.colors.text,
         textContentColor = AppTheme.colors.textSecondary,
         icon = { Icon(Icons.Default.Widgets, null, tint = AppTheme.colors.accent) },

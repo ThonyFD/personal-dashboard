@@ -102,6 +102,12 @@ object AppTheme {
         @ReadOnlyComposable
         get() = LocalGlassStyle.current
 
+    /** Fondo de dialogos y menus (opaco en Glass). */
+    val overlay: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = overlayFor(LocalSkinTokens.current, LocalGlassStyle.current)
+
     /** Cifras de dinero: familia numerica del skin con numeros tabulares para que alineen en columnas. */
     val moneyStyle: TextStyle
         @Composable
@@ -109,7 +115,14 @@ object AppTheme {
         get() = TextStyle(fontFamily = fonts.numeric, fontFeatureSettings = "tnum", letterSpacing = (-0.2).sp)
 }
 
-private fun colorSchemeFor(t: SkinTokens): ColorScheme {
+/**
+ * Esquema Material del skin. En Glass ([glass] no nulo) los contenedores de menus y los colores
+ * "on" claros no pueden ser translucidos: se usan la superficie opaca y [SkinTokens.onAccent].
+ */
+internal fun colorSchemeFor(t: SkinTokens, glass: GlassStyle?): ColorScheme {
+    val container = overlayFor(t, glass)
+    val containerHigh = if (glass != null) compositeOver(t.surfaceRaised, container) else t.surfaceRaised
+    val onLight = if (glass != null) t.onAccent else t.surface
     return if (t.isDark) {
         darkColorScheme(
             primary = t.accent,
@@ -126,9 +139,9 @@ private fun colorSchemeFor(t: SkinTokens): ColorScheme {
             onSurface = t.text,
             surfaceVariant = t.surface,
             onSurfaceVariant = t.textSecondary,
-            surfaceContainer = t.surface,
-            surfaceContainerHigh = t.surfaceRaised,
-            surfaceContainerHighest = t.surfaceRaised,
+            surfaceContainer = container,
+            surfaceContainerHigh = containerHigh,
+            surfaceContainerHighest = containerHigh,
             surfaceContainerLow = t.surfaceLow,
             outline = t.hairline,
             outlineVariant = t.hairline,
@@ -142,23 +155,23 @@ private fun colorSchemeFor(t: SkinTokens): ColorScheme {
             primaryContainer = t.surfaceRaised,
             onPrimaryContainer = t.text,
             secondary = t.depth,
-            onSecondary = t.surface,
+            onSecondary = onLight,
             tertiary = t.positive,
-            onTertiary = t.surface,
+            onTertiary = onLight,
             background = t.bg,
             onBackground = t.text,
             surface = t.bg,
             onSurface = t.text,
             surfaceVariant = t.surface,
             onSurfaceVariant = t.textSecondary,
-            surfaceContainer = t.surface,
-            surfaceContainerHigh = t.surfaceRaised,
-            surfaceContainerHighest = t.surfaceRaised,
+            surfaceContainer = container,
+            surfaceContainerHigh = containerHigh,
+            surfaceContainerHighest = containerHigh,
             surfaceContainerLow = t.surfaceLow,
             outline = t.hairline,
             outlineVariant = t.hairline,
             error = t.negative,
-            onError = t.surface
+            onError = onLight
         )
     }
 }
@@ -168,7 +181,7 @@ fun FinanceDashboardTheme(tokens: SkinTokens = BrandDark, skin: Skin = Skin.BRAN
     val glass = if (skin == Skin.GLASS) glassStyleFor(tokens.isDark) else null
     CompositionLocalProvider(LocalSkinTokens provides tokens, LocalSkin provides skin, LocalGlassStyle provides glass) {
         MaterialTheme(
-            colorScheme = colorSchemeFor(tokens),
+            colorScheme = colorSchemeFor(tokens, glass),
             typography = typographyFor(fontsFor(skin)),
             shapes = shapesFor(skin),
             content = content

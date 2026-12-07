@@ -43,7 +43,7 @@ fun AppearanceDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AppTheme.colors.surface,
+        containerColor = AppTheme.overlay,
         titleContentColor = AppTheme.colors.text,
         textContentColor = AppTheme.colors.textSecondary,
         icon = { Icon(Icons.Outlined.Palette, null, tint = AppTheme.colors.accent) },
