@@ -28,6 +28,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -563,7 +564,7 @@ private fun GlassNavigationBar(tabs: List<AppTab>, selectedTab: AppTab, onSelect
                 .clip(CircleShape)
                 .background(accent.copy(alpha = 0.18f))
         )
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { destination ->
                 val selected = selectedTab == destination
                 val tint = if (selected) accent else AppTheme.colors.textPassive
