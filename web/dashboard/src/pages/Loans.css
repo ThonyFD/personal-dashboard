@@ -1,0 +1,195 @@
+/* Préstamos page. Colors come from theme tokens so every skin and variant applies. */
+
+.loans-header {
+  margin-bottom: 1.5rem;
+}
+
+.loans-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.loans-header p,
+.loans-section-hint {
+  color: var(--c-text-2);
+  font-size: 0.9rem;
+}
+
+.loans-section-title {
+  margin: 2rem 0 0.25rem;
+}
+
+.loans-section-hint {
+  margin-bottom: 1rem;
+}
+
+.loans-empty {
+  color: var(--c-text-2);
+}
+
+.loans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+}
+
+/* ─── Loan card ─────────────────────────────────────────────────── */
+.loan-card {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.loan-card--expanded {
+  grid-column: 1 / -1;
+}
+
+.loan-card__toggle {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 1.25rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.loan-card__toggle:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: -2px;
+}
+
+.loan-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.loan-card__title {
+  display: block;
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.loan-card__subtitle {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  color: var(--c-text-3);
+}
+
+.loan-pill {
+  flex-shrink: 1;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: right;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+
+.loan-card__amount {
+  display: block;
+  margin-top: 0.9rem;
+  font-family: var(--f-numeric);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.loan-card__amount span {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--c-text-3);
+  letter-spacing: 0;
+}
+
+.loan-bar {
+  display: block;
+  height: 6px;
+  margin: 0.9rem 0 0.5rem;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  overflow: hidden;
+}
+
+.loan-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-primary);
+  transition: width 0.3s ease;
+}
+
+.loan-card__meta {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--c-text-2);
+}
+
+.loan-card__facts {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--c-hairline);
+  font-size: 0.85rem;
+  color: var(--c-text-2);
+}
+
+/* ─── Loan detail ───────────────────────────────────────────────── */
+.loan-detail {
+  padding: 0 1.25rem 1.25rem;
+  border-top: 1px solid var(--c-hairline);
+}
+
+.loan-detail h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--c-text-2);
+}
+
+.loan-detail__error {
+  margin-top: 1rem;
+  color: var(--c-negative);
+}
+
+.loan-detail__empty {
+  color: var(--c-text-3);
+  font-size: 0.85rem;
+}
+
+.loan-detail__tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0 1.5rem;
+}
+
+.loan-detail__table {
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.loan-detail__table th[scope='row'] {
+  font-weight: 500;
+  color: var(--c-text-3);
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .loan-card__head {
+    flex-direction: column;
+  }
+
+  .loan-pill {
+    text-align: left;
+  }
+}

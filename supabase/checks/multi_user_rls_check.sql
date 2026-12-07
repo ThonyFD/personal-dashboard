@@ -56,7 +56,8 @@ BEGIN
     FOREACH t IN ARRAY ARRAY[
       'transactions', 'manual_transactions', 'monthly_incomes', 'categories', 'merchants',
       'emails', 'gmail_sync_state', 'push_subscriptions', 'notification_preferences', 'system_alerts',
-      'v_transactions', 'v_merchant_stats', 'v_pending_payments'
+      'v_transactions', 'v_merchant_stats', 'v_pending_payments',
+      'balance_items', 'balance_snapshots', 'loan_terms'
     ] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         EXECUTE format('SELECT count(*) FROM public.%I', t) INTO n;
@@ -64,6 +65,7 @@ BEGIN
       END IF;
     END LOOP;
     finance_rows := finance_rows + (SELECT count(*) FROM public.get_pending_payments_next_days(30));
+    finance_rows := finance_rows + (SELECT count(*) FROM public.balance_latest()) + (SELECT count(*) FROM public.loan_status());
     results := results || format(' other_sees_no_finance=%s', finance_rows = 0);
 
     BEGIN
@@ -124,7 +126,8 @@ BEGIN
       'user_habits', 'habit_logs', 'mood_logs', 'mood_checkins', 'mood_log_tags', 'habit_templates', 'mood_tags',
       'transactions', 'manual_transactions', 'monthly_incomes', 'categories', 'merchants',
       'emails', 'gmail_sync_state', 'push_subscriptions', 'notification_preferences', 'system_alerts',
-      'v_transactions', 'v_merchant_stats', 'v_pending_payments', 'v_habit_daily_completion'
+      'v_transactions', 'v_merchant_stats', 'v_pending_payments', 'v_habit_daily_completion',
+      'balance_items', 'balance_snapshots', 'loan_terms'
     ] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         BEGIN
