@@ -532,7 +532,7 @@ export default function Budgets() {
       {form && (
         <div className="budgets-scrim"
           onMouseDown={(e) => { if (e.target === e.currentTarget && !saveMutation.isPending) setForm(null) }}>
-          <form onSubmit={submitForm} role="dialog" aria-modal="true" aria-labelledby="budget-form-title" className="budgets-dialog">
+          <form onSubmit={submitForm} role="dialog" aria-modal="true" aria-labelledby="budget-form-title" className="budgets-dialog skin-glass-panel">
             <h3 id="budget-form-title">{form.id ? 'Editar presupuesto' : 'Nuevo presupuesto'}</h3>
             <p className="budgets-dialog__hint">
               {form.id ? categoryName(form.categoryId as number) : 'Elige la categoría y cuánto quieres gastar como máximo al mes.'}

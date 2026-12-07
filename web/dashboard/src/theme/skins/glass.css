@@ -73,8 +73,8 @@
 /* Inline-styled hook classes need !important to beat inline styles.
    skin-flat-card is left alone here: heatmap cells and the Budgets toast carry
    it and need their own colors. skin-glass-panel marks the frosted panels
-   (TransactionDetailModal panel, HabitHeatmap section, chart tooltips in
-   Budgets, Reports and Recurring) and has no rule outside this Glass scope.
+   (TransactionDetailModal panel, Budgets dialog, HabitHeatmap section, chart
+   tooltips in Reports and Recurring) and has no rule outside this Glass scope.
    Background comes from the element: the HabitHeatmap section gets
    --c-surface via skin-flat-gradient, the pop-ups use the opaque --c-overlay. */
 :root[data-skin="glass"] .skin-glass-panel {
