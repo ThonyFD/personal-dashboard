@@ -88,10 +88,11 @@ class FinanceWidget : GlanceAppWidget() {
 // ---------------------------------------------------------------------------
 @Composable
 private fun FinanceWidgetContent(data: WidgetData) {
+    WidgetRoot {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetTheme.colors.bg)
+            .widgetRootBackground()
             .padding(10.dp)
             .clickable(actionStartActivity<MainActivity>())
     ) {
@@ -171,6 +172,7 @@ private fun FinanceWidgetContent(data: WidgetData) {
             }
         }
     }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +204,7 @@ private fun WidgetHeader(lastUpdated: String) {
         Box(
             modifier = GlanceModifier
                 .background(WidgetTheme.colors.surface)
-                .cornerRadius(6.dp)
+                .cornerRadius(WidgetTheme.colors.chipRadius)
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .clickable(actionRunCallback<RefreshAction>()),
             contentAlignment = Alignment.Center
@@ -230,7 +232,7 @@ private fun SummaryRow(data: WidgetData) {
             modifier = GlanceModifier
                 .defaultWeight()
                 .background(WidgetTheme.colors.surface)
-                .cornerRadius(8.dp)
+                .cornerRadius(WidgetTheme.colors.cardRadius)
                 .padding(4.dp)
         ) {
             CompactMetric("Gastos",  data.totalGastos,    WidgetTheme.colors.text, GlanceModifier.defaultWeight())
@@ -244,7 +246,7 @@ private fun SummaryRow(data: WidgetData) {
             modifier = GlanceModifier
                 .defaultWeight()
                 .background(WidgetTheme.colors.surface)
-                .cornerRadius(8.dp)
+                .cornerRadius(WidgetTheme.colors.cardRadius)
                 .padding(4.dp)
         ) {
             CompactMetric(
@@ -287,7 +289,7 @@ private fun SpendCard(spend: Double, modifier: GlanceModifier) {
     Column(
         modifier = modifier
             .background(WidgetTheme.colors.surface)
-            .cornerRadius(8.dp)
+            .cornerRadius(WidgetTheme.colors.cardRadius)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         WidgetText(
@@ -321,7 +323,7 @@ private fun MonthNavCard(
     Column(
         modifier = modifier
             .background(WidgetTheme.colors.surface)
-            .cornerRadius(8.dp)
+            .cornerRadius(WidgetTheme.colors.cardRadius)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         // Month navigation row
@@ -332,7 +334,7 @@ private fun MonthNavCard(
             Box(
                 modifier = GlanceModifier
                     .background(WidgetTheme.colors.bgSolid)
-                    .cornerRadius(6.dp)
+                    .cornerRadius(WidgetTheme.colors.chipRadius)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .clickable(actionRunCallback<PrevMonthAction>()),
                 contentAlignment = Alignment.Center
@@ -362,7 +364,7 @@ private fun MonthNavCard(
                 modifier = if (!isCurrentMonth)
                     GlanceModifier
                         .background(WidgetTheme.colors.bgSolid)
-                        .cornerRadius(6.dp)
+                        .cornerRadius(WidgetTheme.colors.chipRadius)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                         .clickable(actionRunCallback<NextMonthAction>())
                 else
@@ -517,7 +519,7 @@ private fun CategoryChip(category: CategorySpend, modifier: GlanceModifier) {
     Column(
         modifier = modifier
             .background(WidgetTheme.colors.surface)
-            .cornerRadius(6.dp)
+            .cornerRadius(WidgetTheme.colors.chipRadius)
             .padding(5.dp)
             .clickable(
                 actionRunCallback<OpenCategoryAction>(

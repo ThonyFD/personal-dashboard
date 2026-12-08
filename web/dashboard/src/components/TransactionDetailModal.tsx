@@ -83,10 +83,10 @@ export function TransactionDetailModal({ transactionId, onClose }: TransactionDe
       }}
     >
       <div
-        className="skin-flat-card"
+        className="skin-flat-card skin-glass-panel"
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: 'var(--c-surface)',
+          backgroundColor: 'var(--c-overlay)',
           border: '1px solid var(--c-border)',
           borderRadius: '14px',
           boxShadow: '0 18px 50px color-mix(in srgb, var(--c-scrim) 55%, transparent)',

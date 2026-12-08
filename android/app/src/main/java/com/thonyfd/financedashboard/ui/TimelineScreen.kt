@@ -116,7 +116,7 @@ fun TimelineScreen(padding: PaddingValues = PaddingValues(), onOpenMenu: (() -> 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppTheme.colors.bg)
+            .skinBackground()
             .padding(padding)
     ) {
         TopAppBar(
@@ -275,7 +275,7 @@ private fun FocusTimerDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surface), shape = RoundedCornerShape(28.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = AppTheme.overlay), shape = RoundedCornerShape(28.dp)) {
             Column(
                 Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

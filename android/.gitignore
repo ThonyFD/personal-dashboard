@@ -13,3 +13,6 @@ local.properties
 
 # Firebase config: values live in local.properties, never in the repo (public)
 google-services.json
+
+# Kotlin compiler cache
+.kotlin

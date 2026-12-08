@@ -30,7 +30,14 @@ fun fontsFor(skin: Skin): SkinFonts = when (skin) {
         numeric = MonoFamily,
         label = MonoFamily
     )
-    Skin.BRAND, Skin.GLASS -> SkinFonts(
+    Skin.GLASS -> SkinFonts(
+        display = InterFamily,
+        heading = InterFamily,
+        body = InterFamily,
+        numeric = InterFamily,
+        label = InterFamily
+    )
+    Skin.BRAND -> SkinFonts(
         display = DisplayFamily,
         heading = DisplayFamily,
         body = BodyFamily,
@@ -55,9 +62,18 @@ private val nothingShapes = Shapes(
     extraLarge = RoundedCornerShape(20.dp)
 )
 
+private val glassShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp)
+)
+
 fun shapesFor(skin: Skin): Shapes = when (skin) {
     Skin.NOTHING -> nothingShapes
-    Skin.BRAND, Skin.GLASS -> brandShapes
+    Skin.GLASS -> glassShapes
+    Skin.BRAND -> brandShapes
 }
 
 /** Mismos pesos y espaciado que la tipografia Brand original; solo cambian las familias por rol. */
@@ -84,12 +100,13 @@ fun typographyFor(fonts: SkinFonts): Typography {
     )
 }
 
-/** Efectos de superficie por skin: patron de puntos y superficies planas (sin sombra). */
-data class SkinEffects(val dotPattern: Boolean, val flat: Boolean)
+/** Efectos de superficie por skin: patron de puntos, superficies planas (sin sombra) y vidrio (fondo, barras flotantes, borde). */
+data class SkinEffects(val dotPattern: Boolean, val flat: Boolean, val glass: Boolean)
 
 fun effectsFor(skin: Skin): SkinEffects = when (skin) {
-    Skin.NOTHING -> SkinEffects(dotPattern = true, flat = true)
-    Skin.BRAND, Skin.GLASS -> SkinEffects(dotPattern = false, flat = false)
+    Skin.NOTHING -> SkinEffects(dotPattern = true, flat = true, glass = false)
+    Skin.GLASS -> SkinEffects(dotPattern = false, flat = false, glass = true)
+    Skin.BRAND -> SkinEffects(dotPattern = false, flat = false, glass = false)
 }
 
 /** Rejilla de puntos de fondo. */

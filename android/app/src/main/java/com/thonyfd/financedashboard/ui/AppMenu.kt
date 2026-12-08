@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +38,8 @@ import com.thonyfd.financedashboard.push.PushRepository
 import com.thonyfd.financedashboard.ui.theme.AppTheme
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
+
+private val GlassDrawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
 
 /** Menú lateral de la app: cuenta activa y cerrar sesión con confirmación. */
 @Composable
@@ -50,7 +55,13 @@ fun AppMenuDrawer(drawerState: DrawerState, isOwner: Boolean, content: @Composab
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = AppTheme.colors.surfaceLow, drawerContentColor = AppTheme.colors.text) {
+            val glass = AppTheme.glass
+            ModalDrawerSheet(
+                modifier = if (glass != null) Modifier.border(1.dp, glass.rim, GlassDrawerShape) else Modifier,
+                drawerShape = if (glass != null) GlassDrawerShape else DrawerDefaults.shape,
+                drawerContainerColor = if (glass != null) AppTheme.colors.surfaceLow.copy(alpha = 0.92f) else AppTheme.colors.surfaceLow,
+                drawerContentColor = AppTheme.colors.text
+            ) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 28.dp)) {
                     Text("CUENTA", color = AppTheme.colors.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -116,7 +127,7 @@ fun AppMenuDrawer(drawerState: DrawerState, isOwner: Boolean, content: @Composab
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { if (!signingOut) confirmSignOut = false },
-            containerColor = AppTheme.colors.surface,
+            containerColor = AppTheme.overlay,
             titleContentColor = AppTheme.colors.text,
             textContentColor = AppTheme.colors.textSecondary,
             icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = AppTheme.colors.negative) },

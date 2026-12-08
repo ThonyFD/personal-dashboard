@@ -115,11 +115,12 @@ private fun HabitsWidgetContent(data: HabitsWidgetData) {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
 
+    WidgetRoot {
     Row(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetTheme.colors.bg)
-            .cornerRadius(24.dp)
+            .widgetRootBackground()
+            .let { if (WidgetTheme.colors.rimRes == null) it.cornerRadius(24.dp) else it }
             .padding(12.dp)
     ) {
         if (!compact) {
@@ -138,6 +139,7 @@ private fun HabitsWidgetContent(data: HabitsWidgetData) {
             }
             HabitList(data = data)
         }
+    }
     }
 }
 

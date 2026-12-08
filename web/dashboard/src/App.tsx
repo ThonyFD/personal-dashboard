@@ -28,6 +28,7 @@ import TermsOfService from './pages/TermsOfService'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import HomePage from './pages/HomePage'
 import AlertBanner from './components/AlertBanner'
+import GlassFilters from './components/GlassFilters'
 import { useForegroundPush } from './hooks/usePushNotifications'
 import { AppearanceProvider } from './theme/AppearanceContext'
 import './App.css'
@@ -329,6 +330,7 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <AppearanceProvider>
+            <GlassFilters />
             <AppContent />
           </AppearanceProvider>
         </BrowserRouter>

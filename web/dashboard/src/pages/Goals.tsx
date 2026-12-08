@@ -623,7 +623,7 @@ export default function Goals() {
           zIndex: 1000
         }}>
           <div style={{
-            backgroundColor: 'var(--c-surface)',
+            backgroundColor: 'var(--c-overlay)',
             padding: '2rem',
             borderRadius: '8px',
             width: '500px',

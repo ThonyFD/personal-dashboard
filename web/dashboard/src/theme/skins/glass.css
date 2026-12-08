@@ -1,0 +1,181 @@
+/* Glass skin effects. Every selector is scoped to the Glass skin so Brand and
+   Nothing render exactly as before. */
+
+/* Backdrop: three soft radial blobs over the page background. */
+:root[data-skin="glass"] .app {
+  position: relative;
+  isolation: isolate;
+}
+
+:root[data-skin="glass"] .app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 15% 10%, var(--c-backdrop-1), transparent 45%),
+    radial-gradient(circle at 85% 30%, var(--c-backdrop-2), transparent 45%),
+    radial-gradient(circle at 40% 90%, var(--c-backdrop-3), transparent 45%),
+    var(--c-bg);
+}
+
+/* Floating capsule nav. Stays sticky. */
+:root[data-skin="glass"] .nav {
+  top: 12px;
+  margin: 12px auto 0;
+  width: calc(100% - 24px);
+  max-width: 1176px;
+  border-radius: 999px;
+  border: 1px solid var(--c-glass-rim);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+  box-shadow:
+    inset 0 1px 0 var(--c-glass-highlight),
+    0 8px 32px color-mix(in srgb, var(--c-scrim) 25%, transparent);
+}
+
+/* The glass material lives on a pseudo-element. A backdrop-filter on .nav
+   itself would become the containing block for the fixed drawer and overlay
+   rendered inside it. */
+:root[data-skin="glass"] .nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--c-surface);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* Frosted surfaces (lighter glass). */
+:root[data-skin="glass"] .card,
+:root[data-skin="glass"] .stat-card,
+:root[data-skin="glass"] .summary-card,
+:root[data-skin="glass"] .timeline-block-card,
+:root[data-skin="glass"] .mood-header,
+:root[data-skin="glass"] .mood-card,
+:root[data-skin="glass"] .habits-header,
+:root[data-skin="glass"] .habits-form-card,
+:root[data-skin="glass"] .habits-list-card,
+:root[data-skin="glass"] .summary-totals-group {
+  background: var(--c-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--c-glass-rim);
+  box-shadow: inset 0 1px 0 var(--c-glass-highlight);
+}
+
+/* Inline-styled hook classes need !important to beat inline styles.
+   skin-flat-card is left alone here: heatmap cells and the Budgets toast carry
+   it and need their own colors. skin-glass-panel marks the frosted panels
+   (TransactionDetailModal panel, Budgets dialog, HabitHeatmap section, chart
+   tooltips in Reports and Recurring) and has no rule outside this Glass scope.
+   Background comes from the element: the HabitHeatmap section gets
+   --c-surface via skin-flat-gradient, the pop-ups use the opaque --c-overlay. */
+:root[data-skin="glass"] .skin-glass-panel {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--c-glass-rim) !important;
+  box-shadow: inset 0 1px 0 var(--c-glass-highlight) !important;
+}
+
+:root[data-skin="glass"] .skin-flat-gradient {
+  background-image: none !important;
+  background-color: var(--c-surface) !important;
+}
+
+:root[data-skin="glass"] .menu-header {
+  background: transparent;
+}
+
+/* Overlays (strong glass). */
+:root[data-skin="glass"] .menu-drawer,
+:root[data-skin="glass"] .signout-dialog,
+:root[data-skin="glass"] .timeline-modal {
+  background: var(--c-surface-raised);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--c-glass-rim);
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 1px 0 var(--c-glass-highlight),
+    0 16px 48px color-mix(in srgb, var(--c-scrim) 35%, transparent);
+}
+
+/* Drawer morph: floating panel that scales from the top right corner. */
+:root[data-skin="glass"] .menu-drawer {
+  top: 12px;
+  right: 12px;
+  height: auto;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  transform-origin: top right;
+  transform: scale(0.85);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease,
+    visibility 0s linear 320ms;
+}
+
+:root[data-skin="glass"] .menu-drawer.open {
+  transform: scale(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease,
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="glass"] .menu-drawer,
+  :root[data-skin="glass"] .menu-drawer.open {
+    transform: none;
+  }
+
+  :root[data-skin="glass"] .menu-drawer {
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
+  }
+
+  :root[data-skin="glass"] .menu-drawer.open {
+    transition: opacity 120ms ease, visibility 0s;
+  }
+}
+
+/* Fallback: no backdrop-filter support means translucent surfaces would be
+   near invisible, so use solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-skin="glass"],
+  :root[data-skin="glass"][data-variant="light"] {
+    --c-surface: var(--c-surface-solid);
+    --c-surface-raised: var(--c-surface-solid);
+  }
+}
+
+/* Primary buttons: capsule. */
+:root[data-skin="glass"] .habits-primary-btn,
+:root[data-skin="glass"] .timeline-primary-btn,
+:root[data-skin="glass"] .save-btn {
+  border-radius: 999px;
+}
+
+/* Chromium only: refract the backdrop through the SVG filter. Nav (on its
+   pseudo-element, see above) and drawer only. Safari/Firefox keep plain blur
+   because data-refraction is never set there. The -webkit- declarations above
+   stay untouched. */
+:root[data-skin="glass"][data-refraction="on"] .nav::before {
+  backdrop-filter: url(#glass-refract) blur(24px) saturate(180%);
+}
+
+:root[data-skin="glass"][data-refraction="on"] .menu-drawer {
+  backdrop-filter: url(#glass-refract) blur(30px) saturate(180%);
+}

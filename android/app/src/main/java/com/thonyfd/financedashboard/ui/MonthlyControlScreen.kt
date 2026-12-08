@@ -51,6 +51,8 @@ import androidx.compose.ui.semantics.semantics
 // ---------------------------------------------------------------------------
 private val BG           : Color@Composable get() = AppTheme.colors.bg
 private val SURFACE      : Color@Composable get() = AppTheme.colors.surface
+/** Dialogos y menus: opaco en Glass, igual a SURFACE en los demas skins. */
+private val OVERLAY      : Color@Composable get() = AppTheme.overlay
 private val TEAL         : Color@Composable get() = AppTheme.colors.accent
 private val MUTED        : Color@Composable get() = AppTheme.colors.textSecondary
 private val RED          : Color@Composable get() = AppTheme.colors.negative
@@ -177,7 +179,11 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     }
 
     Scaffold(
-        containerColor = BG,
+        // La barra inferior de la pantalla padre ya ocupa el borde inferior: se respeta su alto
+        // (padding.bottom incluye su inset) y este Scaffold no suma otra vez el inset inferior.
+        modifier = Modifier.skinBackground().padding(bottom = padding.calculateBottomPadding()),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+        containerColor = if (AppTheme.glass != null) Color.Transparent else BG,
         topBar = {
             TopAppBar(
                 title = {
@@ -479,7 +485,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
     showDeleteTxn?.let { txn ->
         AlertDialog(
             onDismissRequest = { showDeleteTxn = null },
-            containerColor = SURFACE,
+            containerColor = OVERLAY,
             title = { Text("Eliminar", color = WHITE) },
             text = { Text("¿Eliminar \"${txn.description}\"?", color = MUTED) },
             confirmButton = {
@@ -512,7 +518,7 @@ fun MonthlyControlScreen(padding: PaddingValues = PaddingValues()) {
             .replaceFirstChar { it.uppercase() }
         AlertDialog(
             onDismissRequest = { showCopyConfirm = false },
-            containerColor = SURFACE,
+            containerColor = OVERLAY,
             title = { Text("Copiar del mes anterior", color = WHITE) },
             text = {
                 Text(
@@ -855,7 +861,7 @@ private fun TransactionDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
-            colors = CardDefaults.cardColors(containerColor = SURFACE),
+            colors = CardDefaults.cardColors(containerColor = OVERLAY),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(
@@ -913,7 +919,7 @@ private fun TransactionDialog(
                     ExposedDropdownMenu(
                         expanded = typeExpanded,
                         onDismissRequest = { typeExpanded = false },
-                        modifier = Modifier.background(SURFACE)
+                        modifier = Modifier.background(OVERLAY)
                     ) {
                         TRANSACTION_TYPES.forEach { type ->
                             DropdownMenuItem(
@@ -946,7 +952,7 @@ private fun TransactionDialog(
                     ExposedDropdownMenu(
                         expanded = methodExpanded,
                         onDismissRequest = { methodExpanded = false },
-                        modifier = Modifier.background(SURFACE)
+                        modifier = Modifier.background(OVERLAY)
                     ) {
                         DropdownMenuItem(
                             text = { Text("-", color = MUTED) },
@@ -1100,7 +1106,7 @@ private fun IncomeDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
-            colors = CardDefaults.cardColors(containerColor = SURFACE),
+            colors = CardDefaults.cardColors(containerColor = OVERLAY),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(

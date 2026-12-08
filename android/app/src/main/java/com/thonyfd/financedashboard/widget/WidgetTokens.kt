@@ -1,9 +1,20 @@
 package com.thonyfd.financedashboard.widget
 
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.background
+import androidx.glance.layout.Box
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.fillMaxSize
+import com.thonyfd.financedashboard.R
 import androidx.glance.color.ColorProvider
 import androidx.glance.GlanceModifier
 import androidx.glance.text.FontFamily
@@ -26,10 +37,16 @@ class WidgetColors internal constructor(
     backgroundOpacity: Float,
     val skin: Skin
 ) {
+    /** Colores (dia, noche) de un token; [alpha] multiplica el alpha propio del token (Glass es translucido). */
+    internal fun colorPair(alpha: Float = 1f, pick: (SkinTokens) -> Color): Pair<Color, Color> {
+        val day = pick(light)
+        val night = pick(dark)
+        return day.copy(alpha = day.alpha * alpha) to night.copy(alpha = night.alpha * alpha)
+    }
+
     /** Color de un token con alpha opcional; [pick] elige el token de cada variante. */
     fun provider(alpha: Float = 1f, pick: (SkinTokens) -> Color): ColorProvider {
-        val day = pick(light).copy(alpha = alpha)
-        val night = pick(dark).copy(alpha = alpha)
+        val (day, night) = colorPair(alpha, pick)
         return when (mode) {
             ThemeMode.SYSTEM -> ColorProvider(day = day, night = night)
             ThemeMode.LIGHT -> ColorProvider(day)
@@ -49,8 +66,68 @@ class WidgetColors internal constructor(
     val depth = provider { it.depth }
     val hairline = provider { it.hairline }
 
+    /** Radios del skin: raiz (0dp = sin radio, look actual), tarjetas y chips. */
+    private val radii = widgetRadii(skin)
+    val outerRadius: Dp = radii.first
+    val cardRadius: Dp = radii.second
+    val chipRadius: Dp = radii.third
+
+    /** Borde y brillo de Glass; null en los demas skins. SYSTEM resuelve por el calificador -night. */
+    @DrawableRes
+    val rimRes: Int? = if (skin == Skin.GLASS) {
+        when (mode) {
+            ThemeMode.SYSTEM -> R.drawable.widget_glass_rim
+            ThemeMode.LIGHT -> R.drawable.widget_glass_rim_light
+            ThemeMode.DARK -> R.drawable.widget_glass_rim_dark
+        }
+    } else {
+        null
+    }
+
     /** Fondo sin transparencia, para insets dentro de superficies y texto sobre acento. */
     val bgSolid = provider { it.bg }
+}
+
+/** (raiz, tarjeta, chip). Brand y Nothing conservan los valores historicos. */
+fun widgetRadii(skin: Skin): Triple<Dp, Dp, Dp> =
+    if (skin == Skin.GLASS) Triple(28.dp, 16.dp, 10.dp) else Triple(0.dp, 8.dp, 6.dp)
+
+/**
+ * Fondo del root de un widget. En Glass lo aplica [WidgetRoot] (con radio) para no duplicar
+ * la opacidad; en los demas skins es el `background(bg)` de siempre.
+ */
+@Composable
+internal fun GlanceModifier.widgetRootBackground(): GlanceModifier {
+    val colors = WidgetTheme.colors
+    return if (colors.rimRes == null) background(colors.bg) else this
+}
+
+/**
+ * Envuelve el contenido de un widget. Brand y Nothing: sin cambios (el contenido ya trae su
+ * fondo). Glass: Box con fondo, radio exterior y el borde/brillo como primer hijo.
+ */
+@Composable
+internal fun WidgetRoot(content: @Composable () -> Unit) {
+    val colors = WidgetTheme.colors
+    val rim = colors.rimRes
+    if (rim == null) {
+        content()
+        return
+    }
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .cornerRadius(colors.outerRadius)
+    ) {
+        Image(
+            provider = ImageProvider(rim),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        content()
+    }
 }
 
 fun widgetColors(skin: Skin, mode: ThemeMode, backgroundOpacity: Float): WidgetColors =

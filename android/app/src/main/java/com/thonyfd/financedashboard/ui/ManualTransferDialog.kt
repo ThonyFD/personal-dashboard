@@ -130,7 +130,7 @@ fun ManualTransferDialog(onDismiss: () -> Unit, onSaved: (message: String) -> Un
     Dialog(onDismissRequest = { if (!saving) onDismiss() }) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
-            colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surface),
+            colors = CardDefaults.cardColors(containerColor = AppTheme.overlay),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(
@@ -248,7 +248,7 @@ fun DeleteManualTransferDialog(txn: Transaction, onDismiss: () -> Unit, onDelete
 
     AlertDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
-        containerColor = AppTheme.colors.surface,
+        containerColor = AppTheme.overlay,
         title = { Text("Eliminar entrada manual", color = AppTheme.colors.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

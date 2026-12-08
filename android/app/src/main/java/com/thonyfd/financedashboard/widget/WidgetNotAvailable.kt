@@ -18,10 +18,11 @@ import com.thonyfd.financedashboard.ui.MainActivity
 /** Shown by finance widgets when the signed-in account is not the owner. */
 @Composable
 internal fun WidgetNotAvailable() {
+    WidgetRoot {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetTheme.colors.bg)
+            .widgetRootBackground()
             .padding(16.dp)
             .clickable(actionStartActivity<MainActivity>()),
         contentAlignment = Alignment.Center
@@ -34,5 +35,6 @@ internal fun WidgetNotAvailable() {
                 textAlign = TextAlign.Center
             )
         )
+    }
     }
 }

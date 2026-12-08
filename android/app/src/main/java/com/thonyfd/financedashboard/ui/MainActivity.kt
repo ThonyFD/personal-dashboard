@@ -25,6 +25,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
+import com.thonyfd.financedashboard.ui.theme.GlassStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -166,7 +176,8 @@ fun AppRoot(
 
     AppMenuDrawer(drawerState, isOwner) {
         Scaffold(
-            containerColor = AppTheme.colors.bg,
+            modifier = Modifier.skinBackground(),
+            containerColor = if (AppTheme.glass != null) Color.Transparent else AppTheme.colors.bg,
             bottomBar = { AppNavigationBar(visibleTabs(isOwner), selectedTab) { selectedTab = it } }
         ) { innerPadding ->
             val openMenu = { scope.launch { drawerState.open() }; Unit }
@@ -271,7 +282,7 @@ fun DashboardTab(padding: PaddingValues, onOpenMenu: () -> Unit = {}, onCategory
                 AppIconButton(Icons.Outlined.Refresh, "Actualizar", onClick = { load(showResult = true) }, loading = refreshing && data != null)
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = AppTheme.colors.bg,
+                containerColor = if (AppTheme.glass != null) Color.Transparent else AppTheme.colors.bg,
                 titleContentColor = AppTheme.colors.text,
                 actionIconContentColor = AppTheme.colors.textSecondary
             )
@@ -540,6 +551,11 @@ private fun shortDate(raw: String): String = runCatching {
 
 @Composable
 private fun AppNavigationBar(tabs: List<AppTab>, selectedTab: AppTab, onSelect: (AppTab) -> Unit) {
+    val glass = AppTheme.glass
+    if (glass != null) {
+        GlassNavigationBar(tabs, selectedTab, onSelect, glass)
+        return
+    }
     Column {
         HorizontalDivider(thickness = 1.dp, color = AppTheme.colors.hairline)
         NavigationBar(containerColor = AppTheme.colors.surfaceLow, tonalElevation = 0.dp) {
@@ -557,6 +573,61 @@ private fun AppNavigationBar(tabs: List<AppTab>, selectedTab: AppTab, onSelect: 
                         indicatorColor = AppTheme.colors.accent.copy(alpha = 0.12f)
                     )
                 )
+            }
+        }
+    }
+}
+
+/** Barra flotante en capsula para Glass; el indicador desliza entre pestanas (decorativo, la seleccion tambien va en semantics). */
+@Composable
+private fun GlassNavigationBar(tabs: List<AppTab>, selectedTab: AppTab, onSelect: (AppTab) -> Unit, glass: GlassStyle) {
+    val accent = AppTheme.colors.accent
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(CircleShape)
+            .background(AppTheme.colors.surfaceRaised)
+            .drawBehind { drawRect(glass.highlight, size = Size(size.width, 1.dp.toPx())) }
+            .border(1.dp, glass.rim, CircleShape)
+    ) {
+        val itemWidth = maxWidth / tabs.size
+        val pillOffset by animateDpAsState(
+            targetValue = itemWidth * selectedIndex,
+            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+            label = "glassNavPill"
+        )
+        Box(
+            Modifier
+                .offset(x = pillOffset)
+                .width(itemWidth)
+                .height(56.dp)
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.18f))
+        )
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            tabs.forEach { destination ->
+                val selected = selectedTab == destination
+                val tint = if (selected) accent else AppTheme.colors.textPassive
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .clip(CircleShape)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(destination.icon, contentDescription = null, tint = tint)
+                    Text(
+                        destination.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) AppTheme.colors.text else AppTheme.colors.textPassive
+                    )
+                }
             }
         }
     }
