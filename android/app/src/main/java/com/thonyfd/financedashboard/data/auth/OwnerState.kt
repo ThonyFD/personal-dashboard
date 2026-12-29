@@ -23,6 +23,22 @@ suspend fun resolveIsOwner(
     cached ?: false
 }
 
+/**
+ * Ownership for background surfaces (widgets, workers), same rules as the app's LoginGate.
+ * A refresh failure (offline, battery saver blocking background network) keeps the saved
+ * session without a user, so the last known answer applies instead of hiding finance.
+ */
+suspend fun ownerForSession(
+    gate: AuthGateState,
+    userId: String?,
+    cached: (String?) -> Boolean?,
+    resolve: suspend (String) -> Boolean
+): Boolean = when {
+    userId != null -> cached(userId) ?: resolve(userId)
+    gate == AuthGateState.LoggedIn -> cached(null) ?: false
+    else -> false
+}
+
 /** A cached answer only counts for the account that produced it; no user id means offline, use the last one. */
 fun cachedOwnerFor(storedUserId: String?, storedValue: Boolean?, userId: String?): Boolean? =
     if (userId == null || userId == storedUserId) storedValue else null

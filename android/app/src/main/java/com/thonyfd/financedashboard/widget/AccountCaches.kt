@@ -4,6 +4,9 @@ import android.content.Context
 import com.thonyfd.financedashboard.data.SupabaseConfig
 import com.thonyfd.financedashboard.data.auth.OwnerCache
 import com.thonyfd.financedashboard.data.auth.currentUserId
+import com.thonyfd.financedashboard.data.auth.ownerForSession
+import com.thonyfd.financedashboard.data.auth.toGateState
+import io.github.jan.supabase.auth.auth
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Runs every clearer even when one fails, so one busy store never leaks the previous account's data. */
@@ -39,9 +42,14 @@ suspend fun refreshWidgetsForAccount(context: Context) {
 /**
  * Finance widgets render only for the owner. The cached answer is preferred so a
  * widget redraw does not hit the network; it is resolved online only when unknown.
+ * While the session refresh fails (no background network) the last known answer is kept.
  */
 suspend fun widgetIsOwner(context: Context): Boolean {
     SupabaseConfig.awaitAuth()
-    val userId = SupabaseConfig.currentUserId() ?: return false
-    return OwnerCache.get(context, userId) ?: OwnerCache.resolve(context, userId)
+    return ownerForSession(
+        gate = SupabaseConfig.client.auth.sessionStatus.value.toGateState(),
+        userId = SupabaseConfig.currentUserId(),
+        cached = { OwnerCache.get(context, it) },
+        resolve = { OwnerCache.resolve(context, it) }
+    )
 }

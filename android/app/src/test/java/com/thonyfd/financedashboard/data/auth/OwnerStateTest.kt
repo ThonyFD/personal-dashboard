@@ -49,6 +49,44 @@ class AccountSwitchTest {
     }
 
     @Test
+    fun widgetOwnerUsesCachedValueWhileRefreshFails() = runBlocking {
+        // Battery saver / offline: the saved session is kept but no user is available yet
+        val result = ownerForSession(
+            gate = AuthGateState.LoggedIn,
+            userId = null,
+            cached = { if (it == null) true else null },
+            resolve = { error("must not hit the network without a user") }
+        )
+        assertTrue(result)
+    }
+
+    @Test
+    fun widgetOwnerIsFalseWhenSignedOutOrLoading() = runBlocking {
+        for (gate in listOf(AuthGateState.LoggedOut, AuthGateState.Loading)) {
+            val result = ownerForSession(
+                gate = gate,
+                userId = null,
+                cached = { true },
+                resolve = { true }
+            )
+            assertFalse(result)
+        }
+    }
+
+    @Test
+    fun widgetOwnerResolvesOnlineWhenUncached() = runBlocking {
+        var resolvedFor: String? = null
+        val result = ownerForSession(
+            gate = AuthGateState.LoggedIn,
+            userId = "owner",
+            cached = { null },
+            resolve = { resolvedFor = it; true }
+        )
+        assertTrue(result)
+        assertEquals("owner", resolvedFor)
+    }
+
+    @Test
     fun widgetWriteDroppedWhenAccountChangedMidFetch() {
         assertTrue(sameAccount(before = "owner", after = "owner"))
         assertFalse(sameAccount(before = "owner", after = "daughter"))
